@@ -1,0 +1,7 @@
+.DS_Store
+node_modules/
+dist/
+# local only: where game projects live on this computer, temp uploads
+.local/
+# deleted games (recover from here)
+.trash/

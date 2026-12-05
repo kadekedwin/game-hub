@@ -1,0 +1,16 @@
+{
+  "name": "game-hub",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A static website that lists and hosts my browser games.",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "sync": "node scripts/sync.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

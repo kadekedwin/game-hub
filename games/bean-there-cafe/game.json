@@ -1,0 +1,28 @@
+{
+  "title": "Bean There Café",
+  "tagline": "Run a tiny street-corner café: take orders, pull shots and keep the regulars smiling.",
+  "description": "You're the barista of Bean There, a cozy little café on a sunny street corner. Customers wander in, line up at the register and wait for their drinks, so keep up.\n\nGrab a cup, pull an espresso, steam the milk or whip up foam, add chocolate for a mocha, and put the order on the pick-up tray before patience runs out. Fast service means bigger tips. Dine-in guests take a seat and leave dishes behind, so clear the tables and wash up between rushes.\n\nBetween days, spend your savings on more tables (inside and on the patio), faster machines and cozy decor that keeps customers happy.",
+  "genres": [
+    "Simulation",
+    "Casual"
+  ],
+  "tags": [
+    "3D",
+    "Cozy",
+    "Coffee",
+    "Time management"
+  ],
+  "controls": "Mouse: use the buttons at the bottom or click the stations.\nKeys: 1–9 and 0 for the stations, T clear a table, Q throw away, P pause, H hints.",
+  "released": "2026-12-05",
+  "status": "published",
+  "featured": true,
+  "order": 1,
+  "external": "",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "shot-1.jpg",
+    "shot-2.jpg",
+    "shot-3.jpg"
+  ],
+  "version": 7
+}

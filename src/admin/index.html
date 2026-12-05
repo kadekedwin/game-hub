@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Game Shelf</title>
+<link rel="icon" href="/_hub/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="bar">
+  <div>
+    <h1><img src="/_hub/logo.svg" alt="" width="30" height="30" class="lg"> <span id="site-title">Game Shelf</span> <small>admin</small></h1>
+    <p class="sub">Only on this computer · changes are saved into <code>games/</code></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/" target="_blank">View site ↗</a>
+    <button class="btn" data-act="site">Site settings</button>
+    <button class="btn primary" data-act="add">+ Add game</button>
+  </div>
+</header>
+
+<main>
+  <div id="list"></div>
+  <section class="help">
+    <h2>Publishing</h2>
+    <ol>
+      <li>Add or change games here. Everything is saved as files in <code>games/&lt;slug&gt;/</code>.</li>
+      <li>Check it on the site (<a href="/" target="_blank">localhost</a>). Draft and hidden games can be previewed from their row.</li>
+      <li>Commit and push. Your host runs <code>npm run build</code> and the site updates.</li>
+    </ol>
+    <p class="muted"><b>Status:</b> <i>Published</i> is listed and playable · <i>Back soon</i> is listed but not playable (for updates or fixes) · <i>Hidden</i> is off the site, files kept · <i>Draft</i> isn't on the site yet. <b>Delete</b> moves the game to <code>.trash/</code> so you can recover it.</p>
+  </section>
+</main>
+
+<dialog id="editor"></dialog>
+<dialog id="site"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="admin.js"></script>
+</body>
+</html>
