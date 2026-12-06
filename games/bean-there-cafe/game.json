@@ -12,7 +12,7 @@
     "Coffee",
     "Time management"
   ],
-  "controls": "Mouse: use the buttons at the bottom or click the stations.\nKeys: 1–9 and 0 for the stations, T clear a table, Q throw away, P pause, H hints.",
+  "controls": "Mouse: use the buttons at the bottom or click the stations.\nKeys: 1–6 drink steps (cup, espresso, milk, foam, chocolate, pastry) · P pick-up · R register · S sink · X or Q trash · T clear a table · Space pause · M recipes · H guide.\nThe 📷 button switches between kitchen and café view.",
   "released": "2026-12-05",
   "status": "published",
   "featured": true,
@@ -24,5 +24,5 @@
     "shot-2.jpg",
     "shot-3.jpg"
   ],
-  "version": 7
+  "version": 12
 }

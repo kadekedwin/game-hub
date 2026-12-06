@@ -5,36 +5,63 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin · Game Shelf</title>
 <link rel="icon" href="/_hub/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap">
+<!-- the public site's styles (navbar, buttons, cards, pills), then the admin's own -->
+<link rel="stylesheet" href="/_hub/site.css">
 <link rel="stylesheet" href="admin.css">
 </head>
-<body>
-<header class="bar">
-  <div>
-    <h1><img src="/_hub/logo.svg" alt="" width="30" height="30" class="lg"> <span id="site-title">Game Shelf</span> <small>admin</small></h1>
-    <p class="sub">Only on this computer · changes are saved into <code>games/</code></p>
-  </div>
-  <div class="actions">
-    <a class="btn" href="/" target="_blank">View site ↗</a>
-    <button class="btn" data-act="site">Site settings</button>
-    <button class="btn primary" data-act="add">+ Add game</button>
+<body class="admin">
+<header class="topnav">
+  <div class="bar">
+    <a class="brand" href="/admin/" aria-label="Admin home">
+      <span class="brand-tile"><svg class="skull" viewBox="-0.5 -0.5 13 13" width="28" height="28" shape-rendering="crispEdges" aria-hidden="true"><path fill="#fff8f0" d="M3 0h6v1h-6zM1 1h10v1h-10zM0 2h12v1h-12zM0 3h12v1h-12zM0 4h1v1h-1zM4 4h4v1h-4zM11 4h1v1h-1zM0 5h1v1h-1zM4 5h4v1h-4zM11 5h1v1h-1zM0 6h1v1h-1zM4 6h4v1h-4zM11 6h1v1h-1zM0 7h5v1h-5zM7 7h5v1h-5zM1 8h4v1h-4zM7 8h4v1h-4zM2 9h8v1h-8zM2 10h2v1h-2zM5 10h2v1h-2zM8 10h2v1h-2zM2 11h8v1h-8z"/><path class="eyes" d="M3 6h1v1h-1zM8 6h1v1h-1z"/></svg></span>
+      <span class="brand-text"><b id="site-title">Game Shelf</b><small>Admin · only on this computer</small></span>
+    </a>
+    <nav class="links" aria-label="Admin">
+      <a href="/admin/" class="on" aria-current="page">Games</a>
+      <a href="#" data-act="site">Site settings</a>
+      <a href="#publish">How to publish</a>
+    </nav>
+    <span class="grow"></span>
+    <a class="btn soft nav-btn" href="/" target="_blank">View site <span aria-hidden="true">↗</span></a>
+    <button class="btn dark" type="button" data-act="add"><span aria-hidden="true">＋</span> Add game</button>
   </div>
 </header>
 
-<main>
-  <div id="list"></div>
-  <section class="help">
-    <h2>Publishing</h2>
-    <ol>
-      <li>Add or change games here. Everything is saved as files in <code>games/&lt;slug&gt;/</code>.</li>
-      <li>Check it on the site (<a href="/" target="_blank">localhost</a>). Draft and hidden games can be previewed from their row.</li>
-      <li>Commit and push. Your host runs <code>npm run build</code> and the site updates.</li>
+<main class="wrap">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Your games</h2>
+        <p class="muted" id="summary"></p>
+      </div>
+      <div class="chips" id="filters" role="group" aria-label="Filter by status"></div>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section class="card howto" id="publish">
+    <h2>How publishing works</h2>
+    <ol class="steps">
+      <li><b>Add or change games here.</b><span>Everything is saved as files in <code>games/&lt;slug&gt;/</code>.</span></li>
+      <li><b>Check it on the site.</b><span>Open <a href="/" target="_blank">the site</a>. Draft and hidden games can still be previewed from their row.</span></li>
+      <li><b>Commit and push.</b><span>Your host runs <code>npm run build</code> and the site updates.</span></li>
     </ol>
-    <p class="muted"><b>Status:</b> <i>Published</i> is listed and playable · <i>Back soon</i> is listed but not playable (for updates or fixes) · <i>Hidden</i> is off the site, files kept · <i>Draft</i> isn't on the site yet. <b>Delete</b> moves the game to <code>.trash/</code> so you can recover it.</p>
+    <div class="legend">
+      <span><i class="pill published">Published</i> listed and playable</span>
+      <span><i class="pill maintenance">Back soon</i> listed, not playable (for fixes)</span>
+      <span><i class="pill hidden">Hidden</i> off the site, files kept</span>
+      <span><i class="pill draft">Draft</i> not on the site yet</span>
+    </div>
+    <p class="fine"><b>Delete</b> moves a game to <code>.trash/</code>, so you can get it back.</p>
   </section>
 </main>
 
-<dialog id="editor"></dialog>
-<dialog id="site"></dialog>
+<dialog id="editor" class="sheet"></dialog>
+<dialog id="site" class="sheet narrow"></dialog>
+<dialog id="ask" class="sheet ask"></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="admin.js"></script>
 </body>
