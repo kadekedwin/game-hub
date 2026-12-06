@@ -27,10 +27,14 @@
     <span class="grow"></span>
     <a class="btn soft nav-btn" href="/" target="_blank">View site <span aria-hidden="true">↗</span></a>
     <button class="btn dark" type="button" data-act="add"><span aria-hidden="true">＋</span> Add game</button>
+    <button class="btn soft nav-btn" type="button" data-act="logout" title="Log out of the admin">Log out</button>
   </div>
 </header>
 
-<main class="wrap">
+<!-- shown instead of the admin until you log in (or set a password the first time) -->
+<main class="wrap gate" id="gate" hidden></main>
+
+<main class="wrap" id="app">
   <section class="card">
     <div class="card-head">
       <div>

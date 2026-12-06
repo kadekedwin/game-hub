@@ -1,7 +1,8 @@
 // npm run dev — the site plus the admin, on this computer only.
 //   http://localhost:5180/        the site, rendered live from games/
 //   http://localhost:5180/admin/  add / edit / disable / delete games
-// The admin never ends up in the published site (npm run build leaves it out).
+// The admin never ends up in the published site (npm run build leaves it out),
+// and it asks for a password (set on first visit, stored hashed in .local/).
 import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,6 +10,7 @@ import path from 'node:path';
 import * as C from '../src/catalog.mjs';
 import { homePage, allPage, listPage, gamePage, playPage, notFoundPage } from '../src/render.mjs';
 import { safeJoin, sendFile, sendHTML, redirect } from '../src/files.mjs';
+import * as Auth from '../src/auth.mjs';
 
 const PORT = +process.env.PORT || 5180;
 const ASSETS = path.join(C.ROOT, 'src', 'assets');
@@ -38,6 +40,32 @@ function allowed(req) {
 
 async function api(req, res, parts) {
   if (!allowed(req)) return fail(res, new Error('Forbidden'), 403);
+
+  // ---------- login ----------
+  if (parts[1] === 'auth') {
+    const m = req.method, what = parts[2];
+    if (m === 'GET' && !what) return json(res, { setup: !Auth.hasPassword(), loggedIn: Auth.loggedIn(req), minLength: Auth.MIN_LENGTH });
+    if (m === 'POST' && what === 'setup') {
+      // only while no password exists yet (or when changing it while logged in)
+      if (Auth.hasPassword() && !Auth.loggedIn(req)) return fail(res, new Error('A password is already set. Log in first.'), 403);
+      Auth.setPassword((await jsonBody(req)).password);
+      Auth.startSession(res);
+      return json(res, { ok: true });
+    }
+    if (m === 'POST' && what === 'login') {
+      if (!Auth.hasPassword()) return fail(res, new Error('Set a password first.'), 400);
+      if (!Auth.checkPassword((await jsonBody(req)).password)) {
+        await new Promise(r => setTimeout(r, 400)); // slow down guessing
+        return fail(res, new Error('Wrong password.'), 401);
+      }
+      Auth.startSession(res);
+      return json(res, { ok: true });
+    }
+    if (m === 'POST' && what === 'logout') { Auth.endSession(req, res); return json(res, { ok: true }); }
+    return fail(res, new Error('Not found'), 404);
+  }
+  // everything else needs a login
+  if (!Auth.loggedIn(req)) return fail(res, new Error('Please log in.'), 401);
   const [, , slug, sub, name] = parts; // /api/games/:slug/:sub/:name
   const m = req.method;
   const game = () => { if (!C.exists(slug)) throw Object.assign(new Error('No such game.'), { status: 404 }); return slug; };

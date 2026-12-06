@@ -24,7 +24,9 @@ npm run sync       # rebuilds every game from its project folder and copies it i
 ```
 
 To open the dev site from your phone on the same Wi-Fi: `HOST=0.0.0.0 npm run dev`.
-The admin only works from this computer.
+The admin only works from this computer, and it asks for a password. The first time you open `/admin/`
+you choose one; it's stored only as a salted hash in `.local/admin.json` (never committed). Change it in
+**Site settings**. Forgot it? Delete `.local/admin.json` and set a new one.
 
 ## Games
 
@@ -66,7 +68,11 @@ Use the admin (`npm run dev` → http://localhost:5180/admin/):
 `dist/` is a plain static site. Any static host works:
 
 - **Cloudflare Pages / Netlify / Vercel**: connect the repo, build command `npm run build`, output directory `dist`.
-  Every push redeploys.
+  Every push redeploys. The build writes `dist/404.html`, which these hosts show for any unknown address.
+  (On Cloudflare Pages, if the output directory isn't `dist`, there's no top-level `404.html` and Pages
+  falls back to showing the home page for every address.)
+
+The admin is never published: on the live site `/admin/` is just a 404. Edit games locally and push.
 - **GitHub Pages**: build in a GitHub Action and upload `dist/`.
 
 The workflow: change games in the admin → check on localhost → commit and push → the site updates.

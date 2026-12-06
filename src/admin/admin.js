@@ -15,8 +15,52 @@ async function api(method, path, data, headers = {}) {
     body: data ? (isFile ? data : JSON.stringify(data)) : undefined,
   });
   const out = await r.json().catch(() => ({}));
+  // logged out (session expired or the dev server restarted): back to the login
+  if (r.status === 401 && !path.startsWith('/auth')) { showGate(false); throw new Error('Please log in again.'); }
   if (!r.ok) throw Object.assign(new Error(out.error || r.statusText), { log: out.log });
   return out;
+}
+
+// ---------- login ----------
+function showGate(setup, minLength = 8) {
+  document.body.classList.add('locked');
+  $('#app').hidden = true;
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  const g = $('#gate');
+  g.hidden = false;
+  g.innerHTML = `<form class="card gate-card" id="gate-form" autocomplete="on">
+    <span class="gate-ico">${$('.brand-tile').innerHTML}</span>
+    <h2>${setup ? 'Create an admin password' : 'Admin login'}</h2>
+    <p class="muted">${setup ? `First time here: choose a password for the admin (at least ${minLength} characters). It's stored only on this computer, hashed.` : 'Enter the admin password.'}</p>
+    <input type="text" name="username" value="admin" autocomplete="username" hidden>
+    <label class="f">Password<input type="password" name="password" required minlength="${setup ? minLength : 1}" autocomplete="${setup ? 'new-password' : 'current-password'}" autofocus></label>
+    ${setup ? '<label class="f">Repeat it<input type="password" name="again" required autocomplete="new-password"></label>' : ''}
+    <p class="gate-err" role="alert"></p>
+    <button class="btn green" type="submit">${setup ? 'Set password and open admin' : 'Log in'}</button>
+    <p class="note">${setup ? 'Forgot it later? Delete <code>.local/admin.json</code> and set a new one.' : 'Forgot it? Delete <code>.local/admin.json</code> in the project and set a new one.'}</p>
+  </form>`;
+  const f = $('#gate-form'), err = $('.gate-err', f);
+  $('[name=password]', f).focus();
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const pw = f.elements.password.value;
+    if (setup && pw !== f.elements.again.value) { err.textContent = "The two passwords don't match."; return; }
+    err.textContent = '';
+    try {
+      await busy(f, () => api('POST', setup ? '/auth/setup' : '/auth/login', { password: pw }));
+      openApp();
+    } catch (x) { err.textContent = x.message; f.elements.password.select(); }
+  });
+}
+function openApp() {
+  document.body.classList.remove('locked');
+  $('#gate').hidden = true; $('#gate').innerHTML = '';
+  $('#app').hidden = false;
+  refresh().catch(e => toast(e.message, true));
+}
+async function start() {
+  const a = await api('GET', '/auth');
+  if (a.loggedIn) openApp(); else showGate(a.setup, a.minLength);
 }
 const upload = (method, path, file) => api(method, path, file, { 'content-type': file.type || 'application/octet-stream', 'x-filename': file.name });
 
@@ -126,6 +170,7 @@ document.addEventListener('click', async e => {
   if (b.tagName === 'A') e.preventDefault();
   const row = b.closest('.arow'), slug = row?.dataset.slug, g = games.find(x => x.slug === slug);
   const act = b.dataset.act;
+  if (act === 'logout') { await api('POST', '/auth/logout'); games = []; $('#list').innerHTML = ''; return showGate(false); }
   if (act === 'add') return openEditor(null);
   if (act === 'site') return openSite();
   if (act === 'edit') return openEditor(slug);
@@ -170,15 +215,23 @@ async function openSite() {
       <label class="f full">Site name<input name="title" value="${esc(s.title)}" required></label>
       <label class="f full">Tagline<input name="tagline" value="${esc(s.tagline)}"></label>
       <label class="f full">Made by <small>(shown in the footer; optional)</small><input name="author" value="${esc(s.author)}"></label>
+    </div>
+    <div class="sec grid2">
+      <label class="f full">New admin password <small>(leave empty to keep the current one)</small><input type="password" name="newpw" autocomplete="new-password"></label>
     </div></div>
     <div class="dlg-foot"><button class="btn soft" value="cancel">Cancel</button><button class="btn green" value="save">Save</button></div>
   </form>`;
   d.showModal();
   d.onclose = async () => {
     if (d.returnValue !== 'save') return;
-    const f = new FormData($('form', d));
-    await busy(null, () => api('PUT', '/site', Object.fromEntries(f)));
-    toast('Saved'); refresh();
+    const f = Object.fromEntries(new FormData($('form', d)));
+    const pw = f.newpw; delete f.newpw;
+    await busy(null, () => api('PUT', '/site', f));
+    if (pw) {
+      try { await api('POST', '/auth/setup', { password: pw }); toast('Saved · password changed'); }
+      catch (e) { toast(`Saved, but the password wasn't changed: ${e.message}`, true); }
+    } else toast('Saved');
+    refresh();
   };
 }
 
@@ -359,4 +412,4 @@ $('#editor').addEventListener('change', async e => {
   renderEditor();
 });
 
-refresh().catch(e => toast(e.message, true));
+start().catch(e => toast(e.message, true));

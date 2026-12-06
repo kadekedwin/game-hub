@@ -130,3 +130,15 @@ pre.log { max-height: 180px; overflow: auto; background: var(--dark); color: #e7
 .ask .typed b { font-family: ui-monospace, Menlo, monospace; color: #b8322a; }
 .ask .typed input { background: var(--bg); }
 .ask .btn:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+
+/* ---------- login ---------- */
+.locked .topnav .links, .locked .topnav [data-act], .locked .nav-btn { display: none; }
+.gate { min-height: calc(100vh - 140px); display: grid; place-items: center; }
+.gate-card { width: min(420px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.gate-card h2 { font-size: 24px; }
+.gate-ico { width: 52px; height: 52px; border-radius: 15px; background: var(--dark); display: grid; place-items: center; }
+.gate-ico svg { width: 34px; height: 34px; }
+.gate-card label.f input { background: var(--bg); }
+.gate-err { color: #b8322a; font-weight: 800; font-size: 14px; min-height: 0; }
+.gate-err:empty { display: none; }
+.gate-card .btn { margin-top: 4px; }
