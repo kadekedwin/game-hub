@@ -1,4 +1,4 @@
-# Game Shelf
+# Game Hub
 
 A small static website that lists my browser games and hosts them, one path per game:
 

@@ -168,7 +168,7 @@ export function homePage(site, all) {
       </div>
     </article>
     <aside class="card landed">
-      <h2>${newest && isNew(newest) ? 'Just landed:<br>a new game!' : 'Fresh on<br>the shelf'}</h2>
+      <h2>${newest && isNew(newest) ? 'Just landed:<br>a new game!' : 'Fresh in<br>the hub'}</h2>
       <div class="stickers">
         <span class="sticker blob">Free<small>to play</small></span>
         ${newest?.tags[0] ? `<span class="sticker round">${esc(newest.tags[0])}<small>${esc((newest.genres[0] || '').toLowerCase())}</small></span>` : ''}
@@ -193,7 +193,7 @@ export function allPage(site, all) {
   const genres = [...new Set(games.flatMap(g => g.genres))].sort();
   const main = `<section class="page-head">
     <h1>All games <span class="count">${games.length}</span></h1>
-    <p class="muted">Every game on the shelf, newest first. All free, all in your browser.</p>
+    <p class="muted">Every game in the hub, newest first. All free, all in your browser.</p>
   </section>
   <section class="shelf">
     ${genres.length > 1 ? `<div class="chips" role="group" aria-label="Filter by genre"><button class="chip on" type="button" data-genre="">All</button>${genres.map(x => `<button class="chip" type="button" data-genre="${esc(x.toLowerCase())}">${esc(x)} · ${games.filter(g => g.genres.includes(x)).length}</button>`).join('')}</div>` : ''}

@@ -33,7 +33,7 @@ const readJSON = (file, fallback) => { try { return JSON.parse(fs.readFileSync(f
 const writeJSON = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n'); };
 
 // ---------- site settings ----------
-const SITE_DEFAULT = { title: 'Game Shelf', tagline: 'Small browser games, free to play.', author: '' };
+const SITE_DEFAULT = { title: 'Game Hub', tagline: 'Small browser games, free to play.', author: '' };
 export const readSite = () => ({ ...SITE_DEFAULT, ...readJSON(SITE_FILE, {}) });
 export function writeSite(data) {
   const s = readSite();
