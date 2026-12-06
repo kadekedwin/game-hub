@@ -30,17 +30,25 @@ const ICONS = {
 const ic = (n, size = 17) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
 // a styled yes/no question instead of the browser's confirm()
-function ask(title, text, ok = 'OK', note = '') {
+// `typed`: the yes button stays locked until this exact text is typed
+function ask(title, text, ok = 'OK', note = '', tone = 'danger', typed = '') {
   const d = $('#ask');
   d.innerHTML = `<form method="dialog">
     <div class="dlg-head"><h2>${esc(title)}</h2></div>
-    <div class="dlg-body"><p>${text}</p>${note ? `<p>${note}</p>` : ''}</div>
-    <div class="dlg-foot"><button class="btn soft" value="no">Cancel</button><button class="btn danger" value="yes">${esc(ok)}</button></div>
+    <div class="dlg-body"><p>${text}</p>${note ? `<p>${note}</p>` : ''}
+      ${typed ? `<label class="f typed">Type <b>${esc(typed)}</b> to confirm<input name="typed" autocomplete="off" spellcheck="false"></label>` : ''}</div>
+    <div class="dlg-foot"><button class="btn soft" value="no">Cancel</button><button class="btn ${tone}" value="yes" ${typed ? 'disabled' : ''}>${esc(ok)}</button></div>
   </form>`;
   d.returnValue = '';
   d.showModal();
-  $('[value=no]', d).focus();
-  return new Promise(res => { d.onclose = () => res(d.returnValue === 'yes'); });
+  const yes = $('[value=yes]', d), inp = $('[name=typed]', d);
+  if (inp) {
+    inp.addEventListener('input', () => { yes.disabled = inp.value.trim() !== typed; });
+    // Enter only confirms once the text matches
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!yes.disabled) d.close('yes'); } });
+    inp.focus();
+  } else $('[value=no]', d).focus();
+  return new Promise(res => { d.onclose = () => res(d.returnValue === 'yes' && (!inp || inp.value.trim() === typed)); });
 }
 
 function toast(msg, err = false) {
@@ -99,7 +107,7 @@ function renderList() {
         ${w.length ? `<div class="warns">${w.map(x => `<span class="warn">${x}</span>`).join('')}</div>` : ''}
       </div>
       <div class="ctl">
-        <button class="feat ${g.featured ? 'on' : ''}" type="button" data-act="feature" title="${g.featured ? 'Featured on the home page (click to unfeature)' : 'Feature on the home page'}" aria-pressed="${!!g.featured}">${ic('star', 18)}</button>
+        <button class="feat ${g.featured ? 'on' : ''}" type="button" data-act="feature" title="${g.featured ? 'The featured game (click to stop featuring it)' : 'Make this the featured game'}" aria-pressed="${!!g.featured}">${ic('star', 18)}</button>
         <select class="status-sel" data-act="status" aria-label="Status of ${esc(g.title)}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === g.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
         ${g.playable ? `<a class="btn small" href="${g.external ? esc(g.external) : `/play/${g.slug}/`}" target="_blank">${ic('play', 14)}Play</a>` : ''}
         <a class="btn small" href="/game/${g.slug}/" target="_blank">${ic('open', 15)}Page</a>
@@ -122,11 +130,14 @@ document.addEventListener('click', async e => {
   if (act === 'site') return openSite();
   if (act === 'edit') return openEditor(slug);
   if (act === 'feature') {
+    const ok = await confirmFeature(g, !g.featured);
+    if (!ok) return;
     await busy(row, () => api('PUT', `/games/${slug}`, { featured: !g.featured }));
+    toast(g.featured ? `${g.title} is no longer featured` : `${g.title} is now the featured game`);
     return refresh();
   }
   if (act === 'delete') {
-    if (!await ask(`Delete ${g.title}?`, 'It disappears from the site after you publish. The folder moves to <code>.trash/</code> in this project, so you can still get it back.', 'Delete', 'To take it down for a while instead, set its status to <b>Hidden</b>.')) return;
+    if (!await ask(`Delete ${g.title}?`, 'It disappears from the site after you publish. The folder moves to <code>.trash/</code> in this project, so you can still get it back.', 'Delete game', 'To take it down for a while instead, set its status to <b>Hidden</b>.', 'danger', g.slug)) return;
     await busy(row, () => api('DELETE', `/games/${slug}`));
     toast(`Deleted ${g.title} (moved to .trash/)`);
     return refresh();
@@ -140,6 +151,15 @@ document.addEventListener('change', async e => {
   toast(`Status: ${STATUS[s.value]}`);
   refresh();
 });
+
+// one featured game at a time: say what changes before it does
+function confirmFeature(g, on) {
+  const now = games.find(x => x.featured && x.slug !== g.slug);
+  if (on) return ask(`Feature ${g.title}?`,
+    now ? `It takes the <b>Featured game</b> spot at the top of the home page, replacing <b>${esc(now.title)}</b>.` : 'It shows as the <b>Featured game</b> at the top of the home page.',
+    'Feature it', g.status !== 'published' ? `It's <b>${STATUS[g.status]}</b> right now, so it only shows once it's published.` : '', 'green');
+  return ask(`Stop featuring ${g.title}?`, 'With no featured game, the home page shows the newest game in that spot.', 'Stop featuring', '', 'dark');
+}
 
 // ---------- site settings ----------
 async function openSite() {
@@ -192,7 +212,7 @@ function renderEditor() {
         <label class="f">Release date<input type="date" name="released" value="${g ? g.released : new Date().toISOString().slice(0, 10)}"></label>
         <label class="f">Status<select name="status">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}" ${(g ? g.status : 'draft') === k ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label class="f">Order <small>(lower comes first)</small><input type="number" name="order" value="${g ? g.order : 100}"></label>
-        <label class="check"><input type="checkbox" name="featured" ${g?.featured ? 'checked' : ''}> Featured on the home page</label>
+        <label class="check"><input type="checkbox" name="featured" ${g?.featured ? 'checked' : ''}> Featured on the home page <small class="note">(one game at a time)</small></label>
       </div></section>
       <datalist id="genre-list">${allGenres.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       ${g ? mediaSection(g) + filesSection(g) : '<p class="note">After you create the game you can add its cover, screenshots and game files.</p>'}
@@ -265,6 +285,11 @@ async function saveDetails(e) {
     title: v('title'), tagline: v('tagline'), description: v('description'), genres: v('genres'), tags: v('tags'),
     controls: v('controls'), released: v('released'), status: v('status'), order: v('order'), featured: f.elements.featured.checked,
   };
+  // ticking "Featured" moves the feature here: ask first
+  if (data.featured !== !!current?.featured && !(await confirmFeature(current || { title: v('title') || 'this game', slug: '', status: data.status }, data.featured))) {
+    data.featured = !!current?.featured;
+    f.elements.featured.checked = data.featured;
+  }
   if (current) {
     current = await busy(f, () => api('PUT', `/games/${current.slug}`, data));
     toast('Saved');

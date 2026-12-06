@@ -123,3 +123,10 @@ pre.log { max-height: 180px; overflow: auto; background: var(--dark); color: #e7
 .sec .btn.small.danger { color: #b8322a; }
 .ask .btn.danger { background: #c8372d; color: #fff; }
 .ask .dlg-foot, .narrow .dlg-foot { box-shadow: none; }
+
+.ask .btn.green { background: var(--green); color: #fff; }
+.ask .btn.dark { background: var(--dark); color: #fff; }
+.ask .typed { margin-top: 14px; }
+.ask .typed b { font-family: ui-monospace, Menlo, monospace; color: #b8322a; }
+.ask .typed input { background: var(--bg); }
+.ask .btn:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }

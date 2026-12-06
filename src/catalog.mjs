@@ -96,6 +96,15 @@ function stored(g) {
   return out;
 }
 
+// only one game is featured at a time: featuring one un-features the rest
+function onlyFeatured(slug) {
+  for (const other of fs.readdirSync(GAMES_DIR)) {
+    if (other === slug || !exists(other)) continue;
+    const o = readGame(other);
+    if (o?.featured) { o.featured = false; writeJSON(path.join(gameDir(other), 'game.json'), stored(o)); }
+  }
+}
+
 export function createGame(input) {
   const slug = input.slug ? String(input.slug) : slugify(input.title || '');
   if (!validSlug(slug)) throw new Error('Pick a title or a slug with letters and numbers (e.g. my-game).');
@@ -105,6 +114,7 @@ export function createGame(input) {
   if (!g.title) throw new Error('The title is required.');
   fs.mkdirSync(mediaDir(slug), { recursive: true });
   writeJSON(path.join(gameDir(slug), 'game.json'), g);
+  if (g.featured) onlyFeatured(slug);
   return readGame(slug);
 }
 
@@ -114,6 +124,7 @@ export function updateGame(slug, input) {
   for (const [k, fix] of Object.entries(FIELDS)) if (k in input) g[k] = fix(input[k]);
   if (!g.title) throw new Error('The title is required.');
   writeJSON(path.join(gameDir(slug), 'game.json'), stored(g));
+  if (g.featured) onlyFeatured(slug);
   return readGame(slug);
 }
 

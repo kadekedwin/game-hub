@@ -1,0 +1,28 @@
+{
+  "title": "Snowball Fort",
+  "tagline": "Seals want your igloo. You're a penguin with snowballs. Hold the line.",
+  "description": "You're the penguin in charge of a little igloo on an ice floe, and the seals have decided it's theirs now. Wave after wave they swim in from the sea, haul themselves onto the ice and start chewing on your walls.\n\nAim over your shoulder and lob snowballs on a real arc, or hold the throw to wind up a big one that knocks seals back and splashes the ones next to it. Belly-slide straight through a crowd to bowl them over. You only carry six snowballs, so keep an eye on the snow piles and dash back to scoop more.\n\nEvery chased-off seal drops a fish. Each wave is bigger and faster than the last, and the sky slowly turns to sunset. How long can your igloo hold out?",
+  "genres": [
+    "Action",
+    "Shooter"
+  ],
+  "tags": [
+    "3D",
+    "Penguins",
+    "Arcade",
+    "Waves"
+  ],
+  "controls": "Mouse: look and aim · Click: throw · Hold: big throw\nWASD: waddle · Space: belly slide · Esc: pause\nStand on a snow pile to scoop more snowballs. Needs a mouse and keyboard.",
+  "released": "2026-12-06",
+  "status": "published",
+  "featured": false,
+  "order": 2,
+  "external": "",
+  "cover": "cover.jpg",
+  "screenshots": [
+    "shot-1.jpg",
+    "shot-2.jpg",
+    "shot-3.jpg"
+  ],
+  "version": 6
+}
