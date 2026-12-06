@@ -67,6 +67,10 @@ Use the admin (`npm run dev` → http://localhost:5180/admin/):
 
 `dist/` is a plain static site. Any static host works:
 
+- **Cloudflare Workers** (how play.kadekedwin.my.id runs): build command `npm run build`, deploy command
+  `npx wrangler deploy`. `wrangler.jsonc` serves `dist/` and sends `dist/404.html` for unknown addresses
+  (without it, Workers answer unknown addresses with an empty 404). Its `name` must match the Worker's name
+  in the dashboard.
 - **Cloudflare Pages / Netlify / Vercel**: connect the repo, build command `npm run build`, output directory `dist`.
   Every push redeploys. The build writes `dist/404.html`, which these hosts show for any unknown address.
   (On Cloudflare Pages, if the output directory isn't `dist`, there's no top-level `404.html` and Pages

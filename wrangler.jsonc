@@ -1,0 +1,14 @@
+// Cloudflare Workers (static assets) settings for the live site.
+// Build: `npm run build` writes the site to dist/; this serves it.
+{
+  // must match the Worker's name in the Cloudflare dashboard
+  "name": "game-hub",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // unknown addresses get dist/404.html (with a 404 status) instead of an empty page
+    "not_found_handling": "404-page",
+    // /game/x → /game/x/ like before
+    "html_handling": "auto-trailing-slash"
+  }
+}
