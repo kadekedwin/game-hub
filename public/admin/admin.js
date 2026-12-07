@@ -3,12 +3,20 @@
 // Talks to the Worker's /api. Game files are unpacked here in the browser and
 // uploaded one by one, so even big builds stay under the per-request limits.
 import { readZip, topLevel, engineOf, isJunk } from './unzip.js';
+import { renderDashboard, renderPlayers } from './dashboard.js';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STATUS = { published: 'Published', maintenance: 'Back soon', hidden: 'Hidden', draft: 'Draft' };
 const slugify = s => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
 const media = (g, f) => `/media/${g.slug}/${encodeURIComponent(f)}?v=${g.version}`;
 const when = iso => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+
+// a game without a cover image: the same poster the site draws (src/render.mjs)
+const ncArt = (slug, title) => {
+  const words = String(title || '').trim().split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w));
+  const first = w => [...w.replace(/^[^\p{L}\p{N}]+/u, '')][0] || '';
+  return { n: [...slug].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7) % 8, mono: (words.length > 1 ? first(words[0]) + first(words[1]) : first(words[0] || '?')).toUpperCase() };
+};
 
 async function api(method, path, data, headers = {}) {
   const isFile = data instanceof Blob;
@@ -60,7 +68,43 @@ function openApp() {
   $('#gate').hidden = true; $('#gate').innerHTML = '';
   $('#app').hidden = false;
   refresh().catch(e => toast(e.message, true));
+  showView();
 }
+
+// ---------- views: #dashboard (default), #games, #players ----------
+const VIEWS = ['dashboard', 'games', 'genres', 'players', 'settings'];
+const dashState = { days: 30 };
+const currentView = () => (VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard');
+async function showView() {
+  const v = currentView();
+  for (const id of VIEWS) $('#view-' + id).hidden = id !== v;
+  document.querySelectorAll('.links [data-view]').forEach(a => {
+    a.classList.toggle('on', a.dataset.view === v);
+    if (a.dataset.view === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  try {
+    if (v === 'dashboard') await renderDashboard($('#view-dashboard'), api, dashState);
+    if (v === 'players') await renderPlayers($('#view-players'), api);
+    if (v === 'genres') await renderGenres();
+  } catch (e) { toast(e.message, true); }
+}
+addEventListener('hashchange', () => { if (!document.body.classList.contains('locked')) showView(); document.body.classList.remove('side-open'); });
+// phones: the sidebar slides in from the menu button
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-menu]')) return;
+  const open = document.body.classList.toggle('side-open');
+  document.querySelector('.tb-menu')?.setAttribute('aria-expanded', String(open));
+});
+
+$('#pw-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, out = $('[data-saved]', f);
+  if (f.elements.pw.value !== f.elements.again.value) { out.textContent = "The two passwords don't match."; return; }
+  await busy(f, () => api('POST', '/auth/setup', { password: f.elements.pw.value }));
+  f.reset();
+  out.textContent = 'Changed ✓';
+  toast('Admin password changed');
+});
 async function start() {
   const a = await api('GET', '/auth');
   if (a.loggedIn) openApp(); else showGate(a.setup, a.minLength);
@@ -73,6 +117,7 @@ const ICONS = {
   open: '<path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5"/>',
+  grip: '<circle cx="9" cy="6" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.5" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.5" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.5" fill="currentColor" stroke="none"/>',
 };
 const ic = (n, size = 17) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
 
@@ -122,13 +167,65 @@ async function refresh() {
 
 function warnings(g) {
   const w = [];
-  if (!g.cover) w.push('no cover image');
-  if (!g.playable) w.push('no game files or link yet');
-  if (!g.tagline) w.push('no tagline');
+  if (!g.cover) w.push('cover');
+  if (!g.playable) w.push('game files');
+  if (!g.tagline) w.push('tagline');
   return w;
 }
 
 let filter = 'all';
+// ---------- the order: drag a row by its handle (or focus the handle and use ↑ ↓) ----------
+async function saveOrder(slugs, focusSlug) {
+  const pinned = games.filter(g => g.featured);
+  slugs = slugs.filter(s => !pinned.some(g => g.slug === s));
+  games = [...pinned, ...slugs.map(s => games.find(g => g.slug === s))];
+  renderList();
+  if (focusSlug) $(`.arow[data-slug="${focusSlug}"] [data-drag]`)?.focus();
+  try { games = await api('PUT', '/order', { slugs }); renderList(); if (focusSlug) $(`.arow[data-slug="${focusSlug}"] [data-drag]`)?.focus(); toast('Order saved'); }
+  catch (e) { toast(e.message, true); refresh(); }
+}
+function setupSorting() {
+  const el = $('#list');
+  let dragging = null;
+  el.addEventListener('pointerdown', e => { const h = e.target.closest('[data-drag]'); if (h) h.closest('.arow').draggable = true; });
+  el.addEventListener('dragstart', e => {
+    dragging = e.target.closest('.arow');
+    if (!dragging) return;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', dragging.dataset.slug);
+    requestAnimationFrame(() => dragging?.classList.add('dragging'));
+  });
+  el.addEventListener('dragover', e => {
+    if (!dragging) return;
+    e.preventDefault();
+    const over = e.target.closest('.arow');
+    if (!over || over === dragging) return;
+    // nothing goes above the featured game
+    if (games.find(g => g.slug === over.dataset.slug)?.featured) { over.parentNode.insertBefore(dragging, over.nextSibling); return; }
+    const r = over.getBoundingClientRect();
+    over.parentNode.insertBefore(dragging, e.clientY < r.top + r.height / 2 ? over : over.nextSibling);
+  });
+  el.addEventListener('drop', e => e.preventDefault());
+  el.addEventListener('dragend', () => {
+    if (!dragging) return;
+    dragging.classList.remove('dragging');
+    dragging.draggable = false;
+    const slugs = [...el.querySelectorAll('.arow')].map(r => r.dataset.slug);
+    dragging = null;
+    if (slugs.join() !== games.map(g => g.slug).join()) saveOrder(slugs);
+  });
+  el.addEventListener('keydown', e => {
+    const h = e.target.closest('[data-drag]');
+    if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const slugs = games.filter(g => !g.featured).map(g => g.slug), slug = h.closest('.arow').dataset.slug, k = slugs.indexOf(slug), to = k + (e.key === 'ArrowUp' ? -1 : 1);
+    if (to < 0 || to >= slugs.length) return;
+    [slugs[k], slugs[to]] = [slugs[to], slugs[k]];
+    saveOrder(slugs, slug);
+  });
+}
+setupSorting();
+
 function renderList() {
   const el = $('#list');
   const count = k => games.filter(g => g.status === k).length;
@@ -143,23 +240,33 @@ function renderList() {
     return;
   }
   const shown = games.filter(g => filter === 'all' || g.status === filter);
-  el.innerHTML = shown.map(g => {
+  const short = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  // where each game sits on Home (only listed games are on the site): the
+  // featured one is always the big tile; the next two sit beside it
+  const live = games.filter(g => ['published', 'maintenance'].includes(g.status));
+  const place = g => { const k = live.indexOf(g); return g.featured ? '★ Featured · big tile' : k === 0 ? 'Big tile' : k === 1 || k === 2 ? 'Beside it' : ''; };
+  const canDrag = filter === 'all';
+  el.classList.toggle('sortable', canDrag);
+  el.innerHTML = (canDrag ? '' : '<p class="note sort-note">Switch to <b>All</b> to change the order.</p>') + shown.map(g => {
     const w = warnings(g);
-    const build = g.external ? 'External link' : g.hasBuild ? `Build ${g.build} · ${when(g.builtAt)}` : 'No game files';
+    const build = g.external ? 'External link' : g.hasBuild ? `Build ${g.build} · ${short(g.builtAt)}` : 'No game files';
     return `<div class="arow ${g.status === 'published' ? '' : 'off'}" data-slug="${g.slug}">
-      ${g.cover ? `<img class="cv" src="${media(g, g.cover)}" alt="">` : `<div class="cv" style="background:hsl(${[...g.slug].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7)} 45% 50%)">${esc(g.title[0])}</div>`}
-      <div>
-        <h3>${esc(g.title)} <span class="pill ${g.status}">${STATUS[g.status]}</span></h3>
-        <div class="meta">/${g.slug} · ${esc(g.genres.join(', ') || 'No genre')} · ${build}</div>
-        ${w.length ? `<div class="warns">${w.map(x => `<span class="warn">${x}</span>`).join('')}</div>` : ''}
+      ${canDrag ? (g.featured ? `<span class="drag pinned" title="The featured game is always first: pick another with its ★">${ic('star', 16)}<b>1</b></span>` : `<button class="drag" type="button" data-drag title="Drag to reorder (or focus and use ↑ ↓)" aria-label="Move ${esc(g.title)}: position ${games.indexOf(g) + 1} of ${games.length}">${ic('grip', 18)}<b>${games.indexOf(g) + 1}</b></button>`) : ''}
+      ${g.cover ? `<img class="cv" src="${media(g, g.cover)}" alt="">` : `<div class="cv nocover nc-${ncArt(g.slug, g.title).n}" title="No cover yet: this is what the site shows"><span class="nc-title">${esc(g.title)}</span></div>`}
+      <div class="ainfo">
+        <h3><span class="atitle">${esc(g.title)}</span><span class="pill ${g.status}">${STATUS[g.status]}</span>${place(g) ? `<span class="pill featured">${place(g)}</span>` : ''}</h3>
+        <div class="meta"><span>/${g.slug}</span><span>${esc(g.genres.join(', ') || 'No genre')}</span><span>${build}</span></div>
+        ${w.length ? `<div class="miss">Missing: ${w.join(', ')}</div>` : ''}
       </div>
       <div class="ctl">
-        <button class="feat ${g.featured ? 'on' : ''}" type="button" data-act="feature" title="${g.featured ? 'The featured game (click to stop featuring it)' : 'Make this the featured game'}" aria-pressed="${!!g.featured}">${ic('star', 18)}</button>
         <select class="status-sel" data-act="status" aria-label="Status of ${esc(g.title)}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === g.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
-        ${g.playable ? `<a class="btn small" href="${g.external ? esc(g.external) : `/play/${g.slug}/`}" target="_blank">${ic('play', 14)}Play</a>` : ''}
-        <a class="btn small" href="/game/${g.slug}/" target="_blank">${ic('open', 15)}Page</a>
+        <span class="ibtns">
+          <button class="ibtn feat ${g.featured ? 'on' : ''}" type="button" data-act="feature" title="${g.featured ? 'The featured game (click to stop featuring it)' : 'Make this the featured game'}" aria-label="${g.featured ? 'Stop featuring' : 'Feature'} ${esc(g.title)}" aria-pressed="${!!g.featured}">${ic('star', 17)}</button>
+          ${g.playable ? `<a class="ibtn" href="${g.external ? esc(g.external) : `/play/${g.slug}/`}" target="_blank" title="Play" aria-label="Play ${esc(g.title)}">${ic('play', 15)}</a>` : ''}
+          <a class="ibtn" href="/game/${g.slug}/" target="_blank" title="Open its page on the site" aria-label="Open the page of ${esc(g.title)}">${ic('open', 16)}</a>
+          <button class="ibtn danger" type="button" data-act="delete" title="Delete" aria-label="Delete ${esc(g.title)}">${ic('trash', 16)}</button>
+        </span>
         <button class="btn small dark" type="button" data-act="edit">${ic('edit', 15)}Edit</button>
-        <button class="btn small danger icon" type="button" data-act="delete" title="Delete" aria-label="Delete ${esc(g.title)}">${ic('trash', 17)}</button>
       </div>
     </div>`;
   }).join('') || `<p class="note">No ${STATUS[filter].toLowerCase()} games.</p>`;
@@ -177,9 +284,7 @@ document.addEventListener('click', async e => {
     if (!await ask('Log out?', "You'll need your password to get back into the admin.", 'Log out', '', 'dark')) return;
     await api('POST', '/auth/logout'); games = []; $('#list').innerHTML = ''; return showGate(false);
   }
-  if (act === 'help') return $('#help').showModal();
   if (act === 'add') return openEditor(null);
-  if (act === 'site') return openSite();
   if (act === 'edit') return openEditor(slug);
   if (act === 'feature') {
     const ok = await confirmFeature(g, !g.featured);
@@ -208,38 +313,9 @@ document.addEventListener('change', async e => {
 function confirmFeature(g, on) {
   const now = games.find(x => x.featured && x.slug !== g.slug);
   if (on) return ask(`Feature ${g.title}?`,
-    now ? `It takes the <b>Featured game</b> spot at the top of the home page, replacing <b>${esc(now.title)}</b>.` : 'It shows as the <b>Featured game</b> at the top of the home page.',
+    now ? `It comes first on the home page, instead of <b>${esc(now.title)}</b>.` : 'It comes first on the home page.',
     'Feature it', g.status !== 'published' ? `It's <b>${STATUS[g.status]}</b> right now, so it only shows once it's published.` : '', 'green');
   return ask(`Stop featuring ${g.title}?`, 'With no featured game, the home page shows the newest game in that spot.', 'Stop featuring', '', 'dark');
-}
-
-// ---------- site settings ----------
-async function openSite() {
-  const d = $('#site'), s = await api('GET', '/site');
-  d.innerHTML = `<form method="dialog">
-    <div class="dlg-head"><h2>Site settings</h2><button class="x" value="cancel" aria-label="Close">✕</button></div>
-    <div class="dlg-body"><div class="sec grid2">
-      <label class="f full">Site name<input name="title" value="${esc(s.title)}" required></label>
-      <label class="f full">Tagline<input name="tagline" value="${esc(s.tagline)}"></label>
-      <label class="f full">Made by <small>(shown in the footer; optional)</small><input name="author" value="${esc(s.author)}"></label>
-    </div>
-    <div class="sec grid2">
-      <label class="f full">New admin password <small>(leave empty to keep the current one)</small><input type="password" name="newpw" autocomplete="new-password"></label>
-    </div></div>
-    <div class="dlg-foot"><button class="btn soft" value="cancel">Cancel</button><button class="btn green" value="save">Save</button></div>
-  </form>`;
-  d.showModal();
-  d.onclose = async () => {
-    if (d.returnValue !== 'save') return;
-    const f = Object.fromEntries(new FormData($('form', d)));
-    const pw = f.newpw; delete f.newpw;
-    await busy(null, () => api('PUT', '/site', f));
-    if (pw) {
-      try { await api('POST', '/auth/setup', { password: pw }); toast('Saved · password changed'); }
-      catch (e) { toast(`Saved, but the password wasn't changed: ${e.message}`, true); }
-    } else toast('Saved');
-    refresh();
-  };
 }
 
 // ---------- editor ----------
@@ -255,6 +331,7 @@ const freshStage = () => ({ fields: {}, cover: null, shots: [], build: null, bui
 async function loadBuilds() { builds = current ? await api('GET', `/games/${current.slug}/builds`) : []; }
 
 async function openEditor(slug) {
+  await loadGenres().catch(() => {});
   current = slug ? games.find(g => g.slug === slug) : null;
   tab = current?.external ? 'link' : 'upload';
   progress = null;
@@ -265,11 +342,75 @@ async function openEditor(slug) {
   $('#editor').showModal();
 }
 
+// ---------- genres ----------
+let genreList = [];
+const loadGenres = async () => { genreList = await api('GET', '/genres'); return genreList; };
+function genrePicker(picked) {
+  const on = new Set(picked.map(x => x.toLowerCase()));
+  return `${genreList.map(x => `<label class="gchip"><input type="checkbox" name="genre" value="${esc(x.name)}" ${on.has(x.name.toLowerCase()) ? 'checked' : ''}><span>${esc(x.name)}</span></label>`).join('')}
+    <span class="gnew"><input data-newgenre placeholder="New genre" maxlength="24" aria-label="New genre"><button class="btn small soft2" type="button" data-addgenre>Add</button></span>`;
+}
+// in the editor: add a genre to the list and tick it
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-addgenre]');
+  if (!b) return;
+  const box = b.closest('[data-gpick]'), inp = box.querySelector('[data-newgenre]');
+  const name = inp.value.trim();
+  if (!name) return inp.focus();
+  const picked = [...box.querySelectorAll('[name=genre]:checked')].map(i => i.value);
+  try {
+    genreList = await api('POST', '/genres', { name });
+    box.innerHTML = genrePicker([...picked, name]);
+    if (!current && staged) staged.fields.genres = [...box.querySelectorAll('[name=genre]:checked')].map(i => i.value);
+  } catch (err) { toast(err.message, true); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-newgenre]')) { e.preventDefault(); e.target.closest('[data-gpick]').querySelector('[data-addgenre]').click(); } });
+
+async function renderGenres() {
+  const el = $('#view-genres');
+  await loadGenres();
+  el.innerHTML = `<div class="dash-head"><div><h1>Genres</h1><p class="muted">Games pick their genres from this list. The site's sidebar and filters show the ones games use.</p></div></div>
+    <section class="card gen-card">
+      <form class="gen-add" data-genadd><input name="name" placeholder="New genre, e.g. Puzzle" maxlength="24" required autocomplete="off"><button class="btn dark" type="submit">Add genre</button></form>
+      ${genreList.length ? `<ul class="gen-list">${genreList.map(x => `<li data-g="${esc(x.name)}">
+          <span class="gen-name">${esc(x.name)}</span>
+          <span class="gen-count">${x.games ? `${x.games} game${x.games === 1 ? '' : 's'}` : 'Not used yet'}</span>
+          <span class="gen-act"><button class="ibtn" type="button" data-gren title="Rename" aria-label="Rename ${esc(x.name)}">${ic('edit', 16)}</button><button class="ibtn danger" type="button" data-gdel title="Delete" aria-label="Delete ${esc(x.name)}">${ic('trash', 16)}</button></span>
+        </li>`).join('')}</ul>` : '<div class="aempty"><h3>No genres yet</h3><p>Add the first one above, e.g. Action, Puzzle or Simulation.</p></div>'}
+    </section>`;
+  el.querySelector('[data-genadd]').onsubmit = async e => {
+    e.preventDefault();
+    try { await api('POST', '/genres', { name: e.target.name.value }); toast('Genre added'); renderGenres(); } catch (err) { toast(err.message, true); }
+  };
+  el.querySelector('.gen-list')?.addEventListener('click', async e => {
+    const li = e.target.closest('[data-g]');
+    if (!li) return;
+    const name = li.dataset.g, g = genreList.find(x => x.name === name);
+    if (e.target.closest('[data-gren]')) {
+      li.classList.add('editing');
+      li.innerHTML = `<form class="gen-rename"><input name="name" value="${esc(name)}" maxlength="24" required autocomplete="off"><button class="btn small dark" type="submit">Save</button><button class="btn small soft2" type="button" data-gcancel>Cancel</button></form>`;
+      const f = li.querySelector('form');
+      f.name.focus(); f.name.select();
+      f.querySelector('[data-gcancel]').onclick = () => renderGenres();
+      f.onsubmit = async ev => {
+        ev.preventDefault();
+        try { await api('PUT', `/genres/${encodeURIComponent(name)}`, { name: f.name.value }); toast(g.games ? `Renamed in ${g.games} game${g.games === 1 ? '' : 's'}` : 'Renamed'); renderGenres(); refresh(); }
+        catch (err) { toast(err.message, true); }
+      };
+    }
+    if (e.target.closest('[data-gdel]')) {
+      const ok = await ask(`Delete “${name}”?`, g.games ? `It's removed from the ${g.games} game${g.games === 1 ? '' : 's'} that use${g.games === 1 ? 's' : ''} it. The games themselves stay.` : 'No game uses it.', 'Delete genre');
+      if (!ok) return;
+      try { await api('DELETE', `/genres/${encodeURIComponent(name)}`); toast('Genre deleted'); renderGenres(); refresh(); } catch (err) { toast(err.message, true); }
+    }
+  });
+}
+
 function renderEditor() {
   const g = current, d = $('#editor');
   const val = k => (g ? g[k] : staged.fields[k]);
   const v = k => { const x = val(k); return esc(Array.isArray(x) ? x.join(', ') : x ?? ''); };
-  const allGenres = [...new Set(games.flatMap(x => x.genres))];
+  const picked = val('genres') || [];
   d.innerHTML = `<form id="form" autocomplete="off">
     <div class="dlg-head"><h2>${g ? `Edit · ${esc(g.title)}` : 'Add a game'}</h2><button class="x" type="button" data-close aria-label="Close">✕</button></div>
     <div class="dlg-body">
@@ -279,14 +420,13 @@ function renderEditor() {
           <input name="slug" value="${v('slug')}" ${g ? 'disabled' : ''} pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="my-game"></label>
         <label class="f full">Tagline <small>(one line on the cards)</small><input name="tagline" value="${v('tagline')}" maxlength="160"></label>
         <label class="f full">Description <small>(blank line = new paragraph)</small><textarea name="description" rows="5">${v('description')}</textarea></label>
-        <label class="f">Genres <small>(comma separated; the home page filters by these)</small><input name="genres" value="${v('genres')}" list="genre-list" placeholder="Simulation, Casual"></label>
-        <label class="f">Tags <small>(extra keywords)</small><input name="tags" value="${v('tags')}" placeholder="3D, cozy, coffee"></label>
+        <div class="f full"><span class="lbl">Genres <small>(pick one or more: the site's sidebar and filters use these)</small></span>
+          <div class="gpick" data-gpick>${genrePicker(picked)}</div></div>
+        <label class="f full">Tags <small>(extra search words, comma separated)</small><input name="tags" value="${v('tags')}" placeholder="3D, cozy, coffee"></label>
         <label class="f full">Controls <small>(optional)</small><textarea name="controls" rows="2">${v('controls')}</textarea></label>
         <label class="f">Release date<input type="date" name="released" value="${val('released') || new Date().toISOString().slice(0, 10)}"></label>
         <label class="f">Status<select name="status">${Object.entries(STATUS).map(([k, s]) => `<option value="${k}" ${(val('status') || 'draft') === k ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-        <label class="f">Order <small>(lower comes first)</small><input type="number" name="order" value="${val('order') ?? 100}"></label>
       </div></section>
-      <datalist id="genre-list">${allGenres.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
       ${g ? mediaSection(g) + filesSection(g) : newMediaSection() + filesSection(null)}
     </div>
     <div class="dlg-foot">
@@ -302,11 +442,16 @@ function renderEditor() {
     t.addEventListener('input', () => { if (!s.dataset.touched) s.value = slugify(t.value); staged.fields.slug = s.value; });
     s.addEventListener('input', () => { s.dataset.touched = 1; staged.fields.slugTouched = true; });
     // remember what's typed, so picking a file (which redraws the form) loses nothing
+    const genresNow = () => { staged.fields.genres = [...form.querySelectorAll('[name=genre]:checked')].map(i => i.value); };
     form.addEventListener('input', e => {
       const el = e.target;
+      if (el.name === 'genre') return genresNow();
       if (el.name && el.name in form.elements && !el.dataset.stage) staged.fields[el.name] = el.type === 'checkbox' ? el.checked : el.value;
     });
-    form.addEventListener('change', e => { if (e.target.name === 'status') staged.fields.status = e.target.value; });
+    form.addEventListener('change', e => {
+      if (e.target.name === 'status') staged.fields.status = e.target.value;
+      if (e.target.name === 'genre') genresNow();
+    });
   }
   form.addEventListener('submit', saveDetails);
 }
@@ -356,6 +501,10 @@ const fmtShort = iso => new Date(iso).toLocaleString([], { month: 'short', day: 
 
 // The Game files card, for both "Add game" (g = null: files are picked now and
 // sent on Create) and "Edit" (uploads go up right away).
+// does this build protect players' progress? (hub-save.json, see docs/GAME-RULES.md)
+const rulesNote = r => !r ? '' : r.state === 'ok' ? ' · <span class="rules ok" title="Saves are checked against this build’s hub-save.json">Save rules ✓</span>'
+  : r.state === 'broken' ? ` · <span class="rules bad" title="${esc(r.why)}">⚠ Save rules broken: saves are refused</span>` : ' · <span class="rules none" title="No hub-save.json: saves are kept without checks">No save rules</span>';
+
 function filesSection(g) {
   const adding = !g;
   const live = g && builds.find(b => b.n === g.build);
@@ -366,7 +515,7 @@ function filesSection(g) {
     const isLive = b.n === g.build, ready = b.state === 'ready';
     return `<div class="brow ${isLive ? 'live' : ''}">
       <span class="bnum">${b.n}</span>
-      <span class="binfo"><b>Build ${b.n}</b><small>${fmtShort(b.created_at)} · ${b.files} files · ${size(b.bytes)} · ${ENGINE[b.engine] || esc(b.engine)}${ready ? '' : ' · <i>upload not finished</i>'}</small></span>
+      <span class="binfo"><b>Build ${b.n}</b><small>${fmtShort(b.created_at)} · ${b.files} files · ${size(b.bytes)} · ${ENGINE[b.engine] || esc(b.engine)}${ready ? '' : ' · <i>upload not finished</i>'}${rulesNote(b.rules)}</small></span>
       <span class="bact">
         ${isLive ? '<span class="pill published">Live</span>' : ''}
         ${ready ? `<a class="btn small soft2" href="/preview/${g.slug}/${b.n}/" target="_blank" title="Try this build privately">Preview</a>` : ''}
@@ -399,6 +548,7 @@ function filesSection(g) {
         <li>The <b>built</b> game with <code>index.html</code> at the top: Vite's <code>dist/</code>, Unity's WebGL build, Godot's Web export, any HTML5 export.</li>
         <li>It must use <b>relative paths</b> (it runs at <code>/games/${esc(g ? g.slug : staged.fields.slug || 'your-game')}/</code>). Vite: <code>base: './'</code>.</li>
         <li>Up to 95 MB per file. Older builds stay in the list, so you can roll back.</li>
+        <li>To protect players' progress from cheating, put a <code>hub-save.json</code> next to <code>index.html</code> (see <code>docs/GAME-RULES.md</code>).</li>
       </ul>
     </details>`;
 
@@ -447,8 +597,8 @@ async function saveDetails(e) {
   if (working) return;
   const f = e.target, v = n => f.elements[n].value;
   const data = {
-    title: v('title'), tagline: v('tagline'), description: v('description'), genres: v('genres'), tags: v('tags'),
-    controls: v('controls'), released: v('released'), status: v('status'), order: v('order'),
+    title: v('title'), tagline: v('tagline'), description: v('description'), genres: [...f.querySelectorAll('[name=genre]:checked')].map(i => i.value), tags: v('tags'),
+    controls: v('controls'), released: v('released'), status: v('status'),
   };
   // featuring a game is done with the ★ in the games list
   if (current) {

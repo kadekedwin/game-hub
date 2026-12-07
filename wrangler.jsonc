@@ -1,14 +1,23 @@
-// Cloudflare Workers (static assets) settings for the live site.
-// Build: `npm run build` writes the site to dist/; this serves it.
+// Game Hub on Cloudflare Workers: pages are built from D1, game files and
+// images come from R2, so adding or changing a game never needs a redeploy.
+// Cloudflare deploys this on every push to main (npx wrangler deploy);
+// on this computer: npm run dev
 {
-  // must match the Worker's name in the Cloudflare dashboard
   "name": "game-hub",
+  "main": "worker/index.mjs",
   "compatibility_date": "2026-12-01",
-  "assets": {
-    "directory": "./dist",
-    // unknown addresses get dist/404.html (with a 404 status) instead of an empty page
-    "not_found_handling": "404-page",
-    // /game/x → /game/x/ like before
-    "html_handling": "auto-trailing-slash"
-  }
+  // the hub's own styles/script/logo, served as-is at /_hub/…; every other
+  // address goes to the Worker
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    // the live database (game-hub, in Cloudflare D1)
+    { "binding": "DB", "database_name": "game-hub", "database_id": "d3e2ff4a-b507-48a9-a0e3-6422f2b61165", "migrations_dir": "migrations" }
+  ],
+  // Google sign-in for players. The client ID is public; the secret is a
+  // Worker secret (npx wrangler secret put GOOGLE_CLIENT_SECRET) and, for
+  // local testing, a line in .dev.vars (never committed)
+  "vars": { "GOOGLE_CLIENT_ID": "927642358913-ahrnv6h39ija4p3i29qbntpde3cuteo9.apps.googleusercontent.com" },
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "game-hub-files" }
+  ]
 }

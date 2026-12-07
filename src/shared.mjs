@@ -31,6 +31,8 @@ export const FIELDS = {
   featured: v => v === true || v === 'true',
   order: v => (Number.isFinite(+v) ? Math.round(+v) : 100),
   external: v => (/^https?:\/\/\S+$/i.test(String(v || '').trim()) ? String(v).trim() : ''),
+  // the localStorage prefix the game saves under (e.g. "beanthere."): signed-in
+  // players' saves for this game are synced to their account. Empty = not synced.
 };
 export const DEFAULT = () => ({
   title: '', tagline: '', description: '', genres: [], tags: [], controls: '', released: today(),

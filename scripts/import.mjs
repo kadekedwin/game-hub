@@ -10,6 +10,7 @@
 //
 //   --local    the copy `npm run worker` uses on this computer
 //   --remote   the real Cloudflare storage (the LIVE site); also needs --yes-live
+//   --persist-to <dir>   with --local: a separate local copy (e.g. for tests)
 //
 // Safe by design:
 // - nothing is ever deleted: removing a game will be the admin's job
@@ -22,14 +23,17 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { ROOT } from '../src/catalog.mjs';
+import { fileURLToPath } from 'node:url';
 import { FIELDS, DEFAULT, validSlug } from '../src/shared.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const args = process.argv.slice(2);
 const opt = name => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
 const where = args.includes('--remote') ? '--remote' : args.includes('--local') ? '--local' : null;
 const home = p => p && path.resolve(p.replace(/^~(?=$|\/)/, os.homedir()));
 const fail = msg => { console.error(msg); process.exit(1); };
+const persist = where === '--local' && opt('--persist-to') ? ['--persist-to', home(opt('--persist-to'))] : [];
 
 if (!where) fail('Say where to import to: --local (this computer) or --remote (the live site).');
 if (where === '--remote' && !args.includes('--yes-live')) fail('This would change the LIVE site. Run again with --remote --yes-live when you really mean it.');
@@ -52,11 +56,11 @@ for (const s of sources) {
 }
 
 // ---------- helpers ----------
-const CONFIG = path.join(ROOT, 'wrangler.worker.jsonc');
+const CONFIG = path.join(ROOT, 'wrangler.jsonc');
 const BUCKET = 'game-hub-files', DB = 'game-hub';
 function wrangler(a) {
   return new Promise((resolve, reject) => {
-    const p = spawn('npx', ['-y', 'wrangler@4', ...a, '-c', CONFIG], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
+    const p = spawn('npx', ['-y', 'wrangler@4', ...a, ...(a.includes('--local') ? persist : []), '-c', CONFIG], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });
     let out = '';
     p.stdout.on('data', d => { out += d; });
     p.stderr.on('data', d => { out += d; });
@@ -139,13 +143,12 @@ for (const s of sources) {
     }
   } else if (!data.external) console.log(`  ${s.slug}: no game files found at ${s.build} (run the game's build first?)`);
 
+  for (const x of data.genres) statements.push(`INSERT OR IGNORE INTO genres (name, created_at) VALUES (${sql(x)}, ${sql(now)});`);
   statements.push(`INSERT INTO games (slug, data, build, built_at, updated_at) VALUES (${sql(s.slug)}, ${sql(JSON.stringify(data))}, ${sql(build)}, ${sql(builtAt)}, ${sql(now)})
     ON CONFLICT(slug) DO UPDATE SET data = excluded.data, build = excluded.build, built_at = excluded.built_at, updated_at = excluded.updated_at;`);
   console.log(`  ${s.slug}: ${old ? 'updated' : 'added'} · ${data.status} · ${data.external ? 'external link' : note}${mediaChanged && mediaFiles.length ? ' · images updated' : ''}`);
 }
 
-// site settings: only set the first time (afterwards the admin owns them)
-statements.push(`INSERT OR IGNORE INTO site (id, data) VALUES (1, ${sql(JSON.stringify(JSON.parse(fs.existsSync(path.join(ROOT, 'site.json')) ? fs.readFileSync(path.join(ROOT, 'site.json'), 'utf8') : '{}')))});`);
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hub-'));
 fs.writeFileSync(path.join(dir, 'import.sql'), statements.join('\n') + '\n');

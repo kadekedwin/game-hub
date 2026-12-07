@@ -3,15 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A static website that lists and hosts my browser games.",
+  "description": "Game Hub: a Cloudflare Worker that lists and hosts my browser games (D1 + R2), with an admin, player accounts and a dashboard.",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "build": "node scripts/build.mjs",
-    "preview": "node scripts/preview.mjs",
-    "sync": "node scripts/sync.mjs",
-    "worker": "npx -y wrangler@4 dev -c wrangler.worker.jsonc --port 8787",
+    "dev": "npx -y wrangler@4 dev --port 8787 --ip localhost",
+    "db:migrate": "npx -y wrangler@4 d1 migrations apply game-hub --local",
     "import": "node scripts/import.mjs",
-    "admin:reset": "npx -y wrangler@4 d1 execute game-hub --local -c wrangler.worker.jsonc --command \"DELETE FROM admin\""
+    "admin:reset": "npx -y wrangler@4 d1 execute game-hub --local --command \"DELETE FROM admin\"",
+    "build": "echo 'Nothing to build: the Worker renders pages from D1 and serves games from R2.'",
+    "admin:password": "node scripts/admin-password.mjs"
   },
   "engines": {
     "node": ">=20"

@@ -7,3 +7,5 @@ dist/
 .trash/
 # wrangler: local copies of D1 / R2 used by `npm run worker`
 .wrangler/
+# local secrets for `npm run worker` (never commit)
+.dev.vars

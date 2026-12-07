@@ -42,11 +42,15 @@
     if (!g.first) g.first = Date.now();
     g.sessions++; g.last = Date.now(); stats.sessions++;
     save(K.stats, stats);
-    // only time while the tab is visible counts
+    // only time while the tab is visible counts; re-read first, because a
+    // signed-in player's account sync may have updated it in the meantime
     setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      g.sec += 5; stats.total += 5; g.last = Date.now();
-      save(K.stats, stats);
+      const st = load(K.stats, null);
+      const fresh = st && st.games ? st : stats;
+      const gg = fresh.games[slug] || (fresh.games[slug] = { sec: 0, sessions: 1, first: Date.now(), last: 0 });
+      gg.sec += 5; fresh.total = (fresh.total || 0) + 5; gg.last = Date.now();
+      save(K.stats, fresh);
     }, 5000);
     const frame = document.getElementById('game');
     if (frame) {
@@ -62,10 +66,29 @@
     return;
   }
 
+  // phones: the sidebar slides in from the menu button
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-menu]')) return;
+    const open = document.body.classList.toggle('side-open');
+    $$('.tb-menu').forEach(b => b.setAttribute('aria-expanded', String(open)));
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape') { document.body.classList.toggle('side-open', false); genres(false); } });
+  // the Genres icon in the rail opens the list beside it
+  const genres = open => {
+    const b = document.querySelector('[data-genres]');
+    if (!b) return;
+    b.setAttribute('aria-expanded', String(open));
+    document.body.classList.toggle('genres-open', open);
+  };
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-genres]')) return genres(!document.body.classList.contains('genres-open'));
+    if (!e.target.closest('.genre-pop')) genres(false);
+  });
+
   const dataEl = document.getElementById('catalog');
   const catalog = dataEl ? JSON.parse(dataEl.textContent) : [];
   const bySlug = new Map(catalog.map(g => [g.slug, g]));
-  const isAll = document.body.classList.contains('page-all');
+  const isAll = !!document.getElementById('all'); // Home or a genre page: the search filters right here
 
   // ---------- favourites ----------
   function paintFavButtons() {
@@ -144,10 +167,11 @@
     const soon = all.querySelector('.soon');
     if (soon) soon.hidden = !!(q || genre);
     document.querySelector('[data-none]').hidden = shown > 0;
+    document.body.classList.toggle('searching', !!(q || genre));
     $$('.chip').forEach(x => x.classList.toggle('on', x.dataset.genre === genre));
   }
-  // the search box lives in the navbar on every page; it filters here on
-  // "All games" and takes you there from anywhere else
+  // the search box lives in the top bar on every page; it filters the games
+  // right here on Home and genre pages, and takes you Home from anywhere else
   if (isAll && search) {
     if (params.get('q')) search.value = params.get('q');
     if (params.get('q') || genre) filter();

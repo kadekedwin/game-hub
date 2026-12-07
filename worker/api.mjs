@@ -4,7 +4,9 @@
 //   on Workers' small per-request limits), then build N is published,
 //   and any older build can be published again (rollback).
 import * as Auth from './auth.mjs';
-import { loadSite, saveSite, loadGames, getGame, saveGame, onlyFeatured, listBuilds, deletePrefix } from './data.mjs';
+import { playerReport, saveRulesStatus } from './players.mjs';
+import { listGenres, knownGenres, addGenre, changeGenre, cleanGenre } from './genres.mjs';
+import { loadSite, loadGames, getGame, saveGame, onlyFeatured, listBuilds, deletePrefix } from './data.mjs';
 import { FIELDS, DEFAULT, validSlug, validFile, SITE_DEFAULT } from '../src/shared.mjs';
 
 const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...headers } });
@@ -51,16 +53,62 @@ export async function handleApi(req, env, parts) {
     }
     if (!(await Auth.loggedIn(req, env))) return err('Please log in.', 401);
 
-    // ---------- site settings ----------
-    if (parts[1] === 'site') {
-      if (m === 'GET') return json(await loadSite(env));
-      if (m === 'PUT') {
-        const input = await body(req), s = await loadSite(env);
-        for (const k of Object.keys(SITE_DEFAULT)) if (typeof input[k] === 'string') s[k] = input[k].trim().slice(0, 120);
-        await saveSite(env, s);
-        return json(s);
-      }
+    // the site's name etc. (fixed in site.json; read-only here)
+    if (parts[1] === 'site' && m === 'GET') return json(await loadSite());
+    // ---------- dashboard ----------
+    if (parts[1] === 'stats' && m === 'GET') return json(await stats(env, Math.min(365, Math.max(7, +new URL(req.url).searchParams.get('days') || 30))));
+    if (parts[1] === 'players' && parts[2] && m === 'GET') {
+      const r = await playerReport(env, parts[2]);
+      return r ? json(r) : err('No such player.', 404);
     }
+    // rankings moderation: hide a player (e.g. a cheater) or reset a bad name
+    if (parts[1] === 'players' && parts[2] && m === 'POST') {
+      const input = await body(req);
+      if ('rankBanned' in input) await env.DB.prepare('UPDATE players SET rank_banned = ? WHERE id = ? AND guest = 0').bind(input.rankBanned ? 1 : 0, parts[2]).run();
+      if (input.resetName) await env.DB.prepare('UPDATE players SET nickname = NULL WHERE id = ? AND guest = 0').bind(parts[2]).run();
+      const r = await playerReport(env, parts[2]);
+      return r ? json(r) : err('No such player.', 404);
+    }
+    if (parts[1] === 'players' && m === 'GET') {
+      const { results } = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.picture, p.created_at, p.last_login,
+          (SELECT count(*) FROM saves s WHERE s.player_id = p.id AND s.scope != 'hub') AS games,
+          (SELECT max(updated_at) FROM saves s WHERE s.player_id = p.id) AS last_sync
+        FROM players p WHERE p.guest = 0 ORDER BY p.created_at DESC LIMIT 1000`).all();
+      return json(results);
+    }
+
+    // ---------- genres: a list games pick from ----------
+    if (parts[1] === 'genres') {
+      const name = parts[2] ? decodeURIComponent(parts[2]) : null;
+      const list = await listGenres(env);
+      const found = name ? list.find(x => x.name.toLowerCase() === name.toLowerCase()) : null;
+      if (!name && m === 'GET') return json(list);
+      if (!name && m === 'POST') {
+        const n = cleanGenre((await body(req)).name);
+        if (!n) throw new Fail('A genre is 2 to 24 letters or numbers (spaces, & and dashes are fine).');
+        if (list.some(x => x.name.toLowerCase() === n.toLowerCase())) throw new Fail(`"${n}" is already in the list.`);
+        await addGenre(env, n);
+        return json(await listGenres(env), 201);
+      }
+      if (!found) return err('No such genre.', 404);
+      if (m === 'PUT') {
+        const n = cleanGenre((await body(req)).name);
+        if (!n) throw new Fail('A genre is 2 to 24 letters or numbers (spaces, & and dashes are fine).');
+        if (list.some(x => x.name.toLowerCase() === n.toLowerCase() && x !== found)) throw new Fail(`"${n}" is already in the list.`);
+        await changeGenre(env, found.name, n);
+        return json(await listGenres(env));
+      }
+      if (m === 'DELETE') { await changeGenre(env, found.name, null); return json(await listGenres(env)); }
+    }
+
+    // the order of the games after the featured one (the admin list, dragged)
+    if (parts[1] === 'order' && m === 'PUT') {
+      const { slugs } = await body(req);
+      if (!Array.isArray(slugs) || !slugs.every(validSlug)) throw new Fail('Bad order.');
+      await env.DB.batch(slugs.map((slug, k) => env.DB.prepare("UPDATE games SET data = json_set(data, '$.order', ?), updated_at = ? WHERE slug = ?").bind(k + 1, new Date().toISOString(), slug)));
+      return json(await loadGames(env));
+    }
+
     if (parts[1] !== 'games') return err('Not found', 404);
     const [, , slug, sub, a, ...rest] = parts;
 
@@ -74,7 +122,11 @@ export async function handleApi(req, env, parts) {
         if (await getGame(env, s)) throw new Fail(`A game with the address "${s}" already exists.`);
         const g = { ...DEFAULT(), slug: s };
         for (const [k, fix] of Object.entries(FIELDS)) if (k in input) g[k] = fix(input[k]);
+        g.genres = await knownGenres(env, g.genres);
         if (!g.title) throw new Fail('The title is required.');
+        // a new game joins the end of the order
+        const last = await env.DB.prepare("SELECT max(json_extract(data, '$.order')) AS n FROM games").first();
+        g.order = (last?.n || 0) + 1;
         const out = await saveGame(env, g, { build: null, builtAt: null });
         if (g.featured) await onlyFeatured(env, s);
         return json(out, 201);
@@ -90,6 +142,7 @@ export async function handleApi(req, env, parts) {
       if (m === 'PUT') {
         const input = await body(req);
         for (const [k, fix] of Object.entries(FIELDS)) if (k in input) g[k] = fix(input[k]);
+        g.genres = await knownGenres(env, g.genres);
         if (!g.title) throw new Fail('The title is required.');
         const out = await saveGame(env, g);
         if (g.featured) await onlyFeatured(env, slug);
@@ -148,7 +201,12 @@ export async function handleApi(req, env, parts) {
 
     if (sub === 'builds') {
       if (!a) {
-        if (m === 'GET') return json(await listBuilds(env, slug));
+        if (m === 'GET') {
+          // each build says whether it carries save rules (hub-save.json)
+          const list = await listBuilds(env, slug);
+          for (const b of list) if (b.state === 'ready') b.rules = await saveRulesStatus(env, { slug, build: b.n, hasBuild: true });
+          return json(list);
+        }
         if (m === 'POST') {
           // start a new build: the files follow one by one
           const input = await body(req);
@@ -206,4 +264,57 @@ export async function handleApi(req, env, parts) {
     if (!(e instanceof Fail) && !e.status) console.error(e);
     return err(e.message || 'Something went wrong.', e.status || 500);
   }
+}
+
+// Everything the dashboard shows, for the last `days` days (UTC dates).
+async function stats(env, days) {
+  const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const from = day(days - 1), today = day(0), yesterday = day(1), weekAgo = day(6);
+  const q = (sql, ...b) => env.DB.prepare(sql).bind(...b);
+  const [visitors, views, top, signups, accounts, games, builds, saves, recentPlayers, recentBuilds, refusals] = (await env.DB.batch([
+    q('SELECT day, count(*) AS n, sum(signed_in) AS signed FROM daily_visitors WHERE day >= ? GROUP BY day', from),
+    q(`SELECT day, sum(views) AS views, sum(CASE WHEN kind = 'play' THEN views ELSE 0 END) AS plays FROM page_views WHERE day >= ? GROUP BY day`, from),
+    q(`SELECT slug, sum(CASE WHEN kind = 'play' THEN views ELSE 0 END) AS plays, sum(CASE WHEN kind = 'game' THEN views ELSE 0 END) AS pages
+       FROM page_views WHERE day >= ? AND slug != '' GROUP BY slug ORDER BY plays DESC, pages DESC LIMIT 8`, from),
+    q('SELECT substr(created_at, 1, 10) AS day, count(*) AS n FROM players WHERE guest = 0 AND created_at >= ? GROUP BY day', from),
+    q(`SELECT count(*) AS total, sum(created_at >= ?) AS week, sum(created_at >= ?) AS today, sum(last_login >= ?) AS active FROM players WHERE guest = 0`, weekAgo, today, weekAgo),
+    q(`SELECT slug, json_extract(data, '$.title') AS title, json_extract(data, '$.status') AS status FROM games`),
+    q(`SELECT count(*) AS n, coalesce(sum(bytes), 0) AS bytes FROM builds WHERE state = 'ready'`),
+    q(`SELECT (SELECT count(*) FROM saves WHERE scope != 'hub') AS saves,
+         (SELECT count(DISTINCT s.player_id) FROM saves s JOIN players p ON p.id = s.player_id WHERE s.scope != 'hub' AND p.guest = 0) AS players,
+         (SELECT count(DISTINCT s.player_id) FROM saves s JOIN players p ON p.id = s.player_id WHERE s.scope != 'hub' AND p.guest = 1) AS guests`),
+    q('SELECT name, email, created_at AS at FROM players WHERE guest = 0 ORDER BY created_at DESC LIMIT 8'),
+    q('SELECT slug, n, created_at AS at, files, bytes FROM builds WHERE state = ? ORDER BY created_at DESC LIMIT 8', 'ready'),
+    q('SELECT slug, reason, sum(n) AS n FROM save_refusals WHERE day >= ? GROUP BY slug, reason ORDER BY n DESC LIMIT 20', from),
+  ])).map(r => r.results);
+
+  const byDay = (rows, f) => Object.fromEntries(rows.map(r => [r.day, f(r)]));
+  const vis = byDay(visitors, r => r), pv = byDay(views, r => r), su = byDay(signups, r => r.n);
+  const series = [];
+  for (let i = days - 1; i >= 0; i--) {
+    const d = day(i);
+    series.push({ day: d, visitors: vis[d]?.n || 0, signedIn: vis[d]?.signed || 0, views: pv[d]?.views || 0, plays: pv[d]?.plays || 0, signups: su[d] || 0 });
+  }
+  const titles = Object.fromEntries(games.map(g => [g.slug, g.title]));
+  const count = st => games.filter(g => g.status === st).length;
+  const sum = k => series.reduce((n, x) => n + x[k], 0);
+  const recent = [
+    ...recentPlayers.map(r => ({ type: 'player', at: r.at, text: `${r.name || r.email || 'Someone'} created an account` })),
+    ...recentBuilds.map(r => ({ type: 'build', at: r.at, text: `${titles[r.slug] || r.slug}: build ${r.n} uploaded`, slug: r.slug })),
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10);
+  return {
+    days, today, series,
+    totals: {
+      visitorsToday: vis[today]?.n || 0, visitorsYesterday: vis[yesterday]?.n || 0,
+      playsToday: pv[today]?.plays || 0, playsYesterday: pv[yesterday]?.plays || 0,
+      viewsToday: pv[today]?.views || 0,
+      visitors: sum('visitors'), plays: sum('plays'), views: sum('views'), signups: sum('signups'),
+    },
+    topGames: top.map(t => ({ ...t, title: titles[t.slug] || t.slug })),
+    accounts: accounts[0],
+    games: { total: games.length, published: count('published'), maintenance: count('maintenance'), hidden: count('hidden'), draft: count('draft'), builds: builds[0].n, bytes: builds[0].bytes },
+    saves: { ...saves[0], refused: refusals.reduce((n, r) => n + r.n, 0) },
+    refusals: refusals.map(r => ({ ...r, title: titles[r.slug] || r.slug })),
+    recent,
+  };
 }

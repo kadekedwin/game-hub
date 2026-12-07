@@ -1,12 +1,10 @@
 // Reading and writing games and site settings in D1.
 import { byOrder, SITE_DEFAULT, DEFAULT } from '../src/shared.mjs';
+// the site's name, tagline and author are fixed: edit site.json to change them
+import SITE from '../site.json';
 
-export async function loadSite(env) {
-  const row = await env.DB.prepare('SELECT data FROM site WHERE id = 1').first();
-  return { ...SITE_DEFAULT, ...(row ? JSON.parse(row.data) : {}) };
-}
-export async function saveSite(env, s) {
-  await env.DB.prepare('INSERT INTO site (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data').bind(JSON.stringify(s)).run();
+export async function loadSite() {
+  return { ...SITE_DEFAULT, ...SITE };
 }
 
 export function decorate(row) {
