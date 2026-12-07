@@ -154,7 +154,6 @@ ${sidebar(site, listed, active)}
 ${topbar(site)}
 <main class="main" id="main">
 ${main}
-<footer class="site-foot"><span>© ${new Date().getFullYear()} ${esc(site.title)} · No AI, no ads</span><nav aria-label="Legal"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></nav></footer>
 </main>
 </div>
 </div>
