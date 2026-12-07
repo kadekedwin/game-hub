@@ -2,7 +2,7 @@
 // and the build (written to dist/), so they always look the same.
 // Design: "Clean light" — a white floating navbar, soft white cards on a light
 // sage background, Nunito, and the pixel-skull logo.
-import { isListed } from './catalog.mjs';
+import { isListed } from './shared.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const paras = s => esc(s).split(/\n\s*\n/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');

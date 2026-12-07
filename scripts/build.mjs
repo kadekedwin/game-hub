@@ -18,7 +18,7 @@ write('404.html', notFoundPage(site, games));
 write('all/index.html', allPage(site, games));
 write('favourites/index.html', listPage(site, games, 'favourites'));
 write('recent/index.html', listPage(site, games, 'recent'));
-fs.cpSync(path.join(C.ROOT, 'src', 'assets'), path.join(DIST, '_hub'), { recursive: true });
+fs.cpSync(path.join(C.ROOT, 'public', '_hub'), path.join(DIST, '_hub'), { recursive: true });
 
 let files = 0;
 for (const g of games) {

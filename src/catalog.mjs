@@ -16,24 +16,13 @@ export const TRASH_DIR = path.join(ROOT, '.trash');
 const SITE_FILE = path.join(ROOT, 'site.json');
 const SOURCES_FILE = path.join(LOCAL_DIR, 'sources.json');
 
-// published   listed and playable
-// maintenance listed, greyed out, "back soon" instead of the game
-// hidden      not on the site at all (files kept)
-// draft       not on the site yet; previewable in the local admin
-export const STATUSES = ['published', 'maintenance', 'hidden', 'draft'];
-export const isListed = g => g.status === 'published' || g.status === 'maintenance';
-
-export const today = () => new Date().toISOString().slice(0, 10);
-export const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
-  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
-export const validSlug = s => typeof s === 'string' && s.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
-export const validFile = s => typeof s === 'string' && /^[a-z0-9][a-z0-9._-]{0,80}$/i.test(s) && !s.includes('..');
+import { STATUSES, isListed, today, slugify, validSlug, validFile, SITE_DEFAULT, FIELDS, DEFAULT, byOrder } from './shared.mjs';
+export { STATUSES, isListed, today, slugify, validSlug, validFile, byOrder };
 
 const readJSON = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; } };
 const writeJSON = (file, data) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(data, null, 2) + '\n'); };
 
 // ---------- site settings ----------
-const SITE_DEFAULT = { title: 'Game Hub', tagline: 'Small browser games, free to play.', author: '' };
 export const readSite = () => ({ ...SITE_DEFAULT, ...readJSON(SITE_FILE, {}) });
 export function writeSite(data) {
   const s = readSite();
@@ -43,26 +32,6 @@ export function writeSite(data) {
 }
 
 // ---------- games ----------
-const list = v => (Array.isArray(v) ? v : String(v || '').split(','))
-  .map(x => String(x).trim()).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 20);
-const FIELDS = {
-  title: v => String(v || '').trim().slice(0, 80),
-  tagline: v => String(v || '').trim().slice(0, 160),
-  description: v => String(v || '').trim().slice(0, 6000),
-  genres: list,
-  tags: list,
-  controls: v => String(v || '').trim().slice(0, 400),
-  released: v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : today()),
-  status: v => (STATUSES.includes(v) ? v : 'draft'),
-  featured: v => v === true || v === 'true',
-  order: v => (Number.isFinite(+v) ? Math.round(+v) : 100),
-  external: v => (/^https?:\/\/\S+$/i.test(String(v || '').trim()) ? String(v).trim() : ''),
-};
-const DEFAULT = () => ({
-  title: '', tagline: '', description: '', genres: [], tags: [], controls: '', released: today(),
-  status: 'draft', featured: false, order: 100, external: '', cover: '', screenshots: [], version: 1,
-});
-
 export const gameDir = slug => path.join(GAMES_DIR, slug);
 export const mediaDir = slug => path.join(gameDir(slug), 'media');
 export const buildDir = slug => path.join(gameDir(slug), 'build');
@@ -87,7 +56,6 @@ export function loadGames() {
   return fs.readdirSync(GAMES_DIR).filter(exists).map(readGame).sort(byOrder);
 }
 
-export const byOrder = (a, b) => (b.featured - a.featured) || (a.order - b.order) || b.released.localeCompare(a.released) || a.title.localeCompare(b.title);
 
 // only what belongs in game.json (no derived fields)
 function stored(g) {

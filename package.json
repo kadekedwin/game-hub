@@ -8,7 +8,10 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/preview.mjs",
-    "sync": "node scripts/sync.mjs"
+    "sync": "node scripts/sync.mjs",
+    "worker": "npx -y wrangler@4 dev -c wrangler.worker.jsonc --port 8787",
+    "import": "node scripts/import.mjs",
+    "admin:reset": "npx -y wrangler@4 d1 execute game-hub --local -c wrangler.worker.jsonc --command \"DELETE FROM admin\""
   },
   "engines": {
     "node": ">=20"

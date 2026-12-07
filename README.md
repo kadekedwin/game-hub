@@ -12,9 +12,38 @@ A small static website that lists my browser games and hosts them, one path per 
 | `/games/<slug>/` | The game's own files (its build) |
 | `/media/<slug>/` | Cover and screenshots |
 
-No framework and no dependencies: just Node (20+).
+**Making a new game for the hub?** Follow [docs/GAME-RULES.md](docs/GAME-RULES.md): what to upload, the `hub/` listing, and the save rules.
 
-## Run it
+No framework and no dependencies: just Node (20+), and Cloudflare's `wrangler` through `npx`.
+
+## Moving to a Worker (in progress, local only)
+
+The games no longer live in this repo. Like big game sites, the website and the games are kept apart:
+
+- **The Worker** (`worker/index.mjs`) renders the pages on each visit, from the same `src/render.mjs`.
+- **D1** (database) holds the game info: `migrations/0001_init.sql`.
+- **R2** (file storage) holds the game files and images: `builds/<slug>/<n>/…` (one folder per build,
+  never overwritten) and `media/<slug>/…`.
+
+So adding or changing a game never redeploys the site, and redeploying the site never touches the games.
+Addresses are the same as before, so players' saves, favourites and playtime carry over.
+
+```bash
+npm run worker                                        # the Worker on http://localhost:8787 (local D1 + R2)
+npm run import -- --local --game ~/Code/snowball-fort # import a game repo: hub/ listing + dist/ build
+npm run import -- --local --from <folder>             # or a folder laid out like the old games/
+```
+
+Each game repo keeps its own listing in `hub/` (`game.json`, cover, screenshots) next to its source.
+Import only uploads what changed: a new build number when the game files differ, new images when they
+differ. Nothing is ever deleted by it. `--remote --yes-live` would target the real Cloudflare storage.
+
+Still to do before this goes live: create the real D1 database and R2 bucket, import the games into them,
+move the admin into the Worker (behind Cloudflare Access), then deploy with `wrangler.worker.jsonc`.
+Until then the live site keeps deploying with `wrangler.jsonc`, and the old local admin and
+`npm run build` below have no games to show (a backup of the old `games/` folder is in `.local/`).
+
+## Run it (old static setup)
 
 ```bash
 npm run dev        # site + admin on http://localhost:5180  (admin: /admin/)
@@ -99,7 +128,7 @@ player clears their site data.
 ## Look
 
 "Clean light": a light sage background, white rounded cards, Nunito, and an 8-bit pixel skull logo
-(`src/assets/logo.svg`, drawn on a 12×12 grid; its eyes use the `--eye` colour in `site.css`).
+(`public/_hub/logo.svg`, drawn on a 12×12 grid; its eyes use the `--eye` colour in `site.css`).
 
 Pages: Home (`/`: featured game + latest games), All games (`/all/`: search + genre filter),
 Favourites (`/favourites/`), Recently played (`/recent/`), each game (`/game/<slug>/`, with "Your play"

@@ -13,7 +13,7 @@ import { safeJoin, sendFile, sendHTML, redirect } from '../src/files.mjs';
 import * as Auth from '../src/auth.mjs';
 
 const PORT = +process.env.PORT || 5180;
-const ASSETS = path.join(C.ROOT, 'src', 'assets');
+const ASSETS = path.join(C.ROOT, 'public', '_hub');
 const ADMIN = path.join(C.ROOT, 'src', 'admin');
 const MAX_UPLOAD = 300 * 1024 * 1024;
 

@@ -22,7 +22,7 @@
     <nav class="links" aria-label="Admin">
       <a href="/admin/" class="on" aria-current="page">Games</a>
       <a href="#" data-act="site">Site settings</a>
-      <a href="#publish">How to publish</a>
+      <a href="#" data-act="help">How to publish</a>
     </nav>
     <span class="grow"></span>
     <a class="btn soft nav-btn" href="/" target="_blank">View site <span aria-hidden="true">↗</span></a>
@@ -46,12 +46,20 @@
     <div id="list"></div>
   </section>
 
-  <section class="card howto" id="publish">
-    <h2>How publishing works</h2>
+</main>
+
+<dialog id="editor" class="sheet"></dialog>
+<dialog id="site" class="sheet narrow"></dialog>
+<dialog id="ask" class="sheet ask"></dialog>
+<dialog id="help" class="sheet">
+  <form method="dialog">
+    <div class="dlg-head"><h2>How publishing works</h2><button class="x" value="close" aria-label="Close">✕</button></div>
+    <div class="dlg-body"><div class="howto">
+    
     <ol class="steps">
-      <li><b>Add or change games here.</b><span>Everything is saved as files in <code>games/&lt;slug&gt;/</code>.</span></li>
-      <li><b>Check it on the site.</b><span>Open <a href="/" target="_blank">the site</a>. Draft and hidden games can still be previewed from their row.</span></li>
-      <li><b>Commit and push.</b><span>Your host runs <code>npm run build</code> and the site updates.</span></li>
+      <li><b>Add the game.</b><span>Its details, a cover and screenshots. It starts as a <i>Draft</i>, so only you can see it.</span></li>
+      <li><b>Upload a build.</b><span>The built game as a .zip or a folder. Each upload is a new build: <b>Preview</b> it privately first.</span></li>
+      <li><b>Publish.</b><span>Set the game to <i>Published</i> and publish the build. It's live at once: no deploy, no commit.</span></li>
     </ol>
     <div class="legend">
       <span><i class="pill published">Published</i> listed and playable</span>
@@ -59,13 +67,12 @@
       <span><i class="pill hidden">Hidden</i> off the site, files kept</span>
       <span><i class="pill draft">Draft</i> not on the site yet</span>
     </div>
-    <p class="fine"><b>★ Featured:</b> one game at a time gets the big spot at the top of the home page. <b>Delete</b> moves a game to <code>.trash/</code>, so you can get it back.</p>
-  </section>
-</main>
+    <p class="fine"><b>★ Featured:</b> one game at a time gets the big spot at the top of the home page. <b>Roll back:</b> any older build can be published again in a click. <b>Delete</b> takes a game off the site; its builds and images stay in storage.</p>
+  </div></div>
+    <div class="dlg-foot"><button class="btn green" value="close">Got it</button></div>
+  </form>
+</dialog>
 
-<dialog id="editor" class="sheet"></dialog>
-<dialog id="site" class="sheet narrow"></dialog>
-<dialog id="ask" class="sheet ask"></dialog>
 <div id="toast" role="status"></div>
 <script type="module" src="admin.js"></script>
 </body>

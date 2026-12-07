@@ -1,0 +1,20 @@
+// The Worker version of Game Hub: pages are built from D1, game files and
+// images come from R2, so adding or changing a game never needs a redeploy.
+//
+// LOCAL ONLY for now:  npx wrangler dev -c wrangler.worker.jsonc
+// (the live site still deploys with wrangler.jsonc until we switch over)
+{
+  "name": "game-hub",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-12-01",
+  // the hub's own styles/script/logo, served as-is at /_hub/…; every other
+  // address goes to the Worker
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "d1_databases": [
+    // database_id is filled in when the real database is created in Cloudflare
+    { "binding": "DB", "database_name": "game-hub", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+  ],
+  "r2_buckets": [
+    { "binding": "FILES", "bucket_name": "game-hub-files" }
+  ]
+}
