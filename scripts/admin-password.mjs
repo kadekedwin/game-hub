@@ -40,6 +40,8 @@ function ask(question) {
     if (raw) stdin.setRawMode(true);
     stdin.setEncoding('utf8');
     stdin.on('data', on);
+    // no keyboard to read from (e.g. Claude Code's "!" prompt): say so instead of hanging
+    stdin.once('end', () => { stdout.write('\n'); console.error('Nothing to read the password from here. Run this in your own Terminal app.'); process.exit(1); });
     if (!take()) stdin.resume();
   });
 }
