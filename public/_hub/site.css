@@ -169,7 +169,7 @@ a.gp-art:hover .gp-play { transform: translate(-50%, -50%) scale(1.06); }
 .lead { color: var(--ink); font-size: 17px; font-weight: 800; }
 .about { display: flex; flex-direction: column; gap: 12px; }
 .about h2 { margin-top: 8px; font-size: 18px; }
-.about p { color: var(--ink-2); font-size: 15.5px; max-width: 75ch; }
+.about p { color: var(--ink-2); font-size: 15.5px; }
 .gp-side .card { padding: 20px 22px; }
 .gp-side h2 { font-size: 17px; margin-bottom: 10px; }
 .gp-side .card-head { margin-bottom: 4px; }
