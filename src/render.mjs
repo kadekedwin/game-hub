@@ -154,7 +154,7 @@ ${sidebar(site, listed, active)}
 ${topbar(site)}
 <main class="main" id="main">
 ${main}
-<footer class="site-foot"><span>© ${new Date().getFullYear()} ${esc(site.title)}${site.author ? ` · free games by ${esc(site.author)}` : ''}</span><nav aria-label="Legal"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></nav></footer>
+<footer class="site-foot"><span>© ${new Date().getFullYear()} ${esc(site.title)} · No AI, no ads</span><nav aria-label="Legal"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></nav></footer>
 </main>
 </div>
 </div>
@@ -180,7 +180,7 @@ const meBox = (scope, board = '') => `<div class="rk-me" data-rank-me="${esc(sco
 export function rankingsPage(site, all, { rows, games }) {
   const main = `<section class="page-head">
     <h1>Rankings</h1>
-    <p class="muted">The best players across ${esc(site.title)}. Every score comes from progress the server checked, so it's earned.</p>
+
   </section>
   <section class="row">
     <div class="card rk-main">
@@ -191,8 +191,7 @@ export function rankingsPage(site, all, { rows, games }) {
     <aside class="card rk-side">
       <h2>Your spot</h2>
       ${meBox('hub')}
-      <h3>How points work</h3>
-      <p class="muted">Every game has its own ranking. A place in its top 100 earns points: #1 gets 100, #2 gets 99, down to 1 point for #100. Your points from all games add up here.</p>
+      <p class="muted">Top 100 in a game earns points: #1 gets 100, #100 gets 1.</p>
     </aside>
   </section>
   ${games.length ? `<section class="shelf"><div class="shelf-head"><h2>Game rankings</h2></div>
@@ -226,8 +225,7 @@ export function gameRankingPage(site, all, g, boards, pick) {
     <aside class="card rk-side">
       <h2>Your spot</h2>
       ${meBox(g.slug, b.id)}
-      <h3>How it works</h3>
-      <p class="muted">Your best counts, so spending or starting over never drops you. Scores come from progress the server checked. The top 100 are shown.</p>
+      <p class="muted">Your best score counts.</p>
     </aside>
   </section>`;
   return layout({ site, title: `${g.title} rankings`, desc: `The best ${g.title} players on ${site.title}`, page: 'rankings', body: shell({ site, games: all, active: 'rankings', main }) });
@@ -264,7 +262,7 @@ export function homePage(site, all, { popular = {} } = {}) {
   const big = n > 12;
   const main = `<section class="intro" data-hero>
     <h1>${esc(site.title)}</h1>
-    <p>Free browser games you can play right away: no download and no account needed. Sign in with Google if you like, to keep your progress on every device and join the rankings.</p>
+    <p>Free browser games · play instantly</p>
   </section>
   <section class="hero h${top.length}" data-hero>${top.map((g, k) => card(g, k === 0 ? 'big' : '')).join('')}</section>
   ${big ? [pop.length >= 3 ? row('Popular this week', pop.slice(0, 10), '', true) : '', row('New', byNew.slice(0, 12)),
@@ -273,23 +271,6 @@ export function homePage(site, all, { popular = {} } = {}) {
     ${big ? '<div class="shelf-head"><h2>All games</h2></div>' : ''}
     <div class="grid" id="all">${games.map(g => card(g, top.includes(g) ? 'in-top' : '')).join('')}</div>
     <p class="empty-note" data-none hidden>No games match your search.</p>
-  </section>
-  <section class="card about-hub" data-hero>
-    <h2>About ${esc(site.title)}</h2>
-    <div class="about-cols">
-      <div>
-        <h3>What it is</h3>
-        <p>${esc(site.title)} is a free website for playing small browser games${site.author ? ` made by ${esc(site.author)}` : ''}, like a café to run or an igloo to defend. Every game runs right here in your browser: no download, no payment and no account needed. Anyone can browse the games, read about them and play them.</p>
-      </div>
-      <div>
-        <h3>Sign in with Google (optional)</h3>
-        <p>Signing in only keeps your game progress in an account, so you can continue on any device, and lets you appear on the rankings under a nickname. We receive just your name, email address, profile picture and Google account ID, and use them for nothing else.</p>
-      </div>
-      <div>
-        <h3>No AI, no ads, no selling</h3>
-        <p>${esc(site.title)} does not use AI and does not create, edit or generate images of people. Google user data is never used for AI, never used to generate any content, never used for advertising and never sold. Details are in the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
-      </div>
-    </div>
   </section>`;
   return layout({ site, page: 'home', desc: `${site.title}: free browser games. Play right away, no download and no account needed.`, body: shell({ site, games: all, active: 'home', main }) });
 }

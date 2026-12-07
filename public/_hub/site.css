@@ -744,3 +744,8 @@ body.genres-open .genre-pop { display: flex; }
 .about-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 26px; }
 .about-cols h3 { font-size: 15px; margin-bottom: 6px; }
 .about-cols p { color: var(--ink-2); font-size: 14px; line-height: 1.6; }
+
+/* the footer: a short note on what the site is, then the legal links */
+.foot-about { margin: 0; max-width: 90ch; font-size: 12.5px; line-height: 1.5; font-weight: 600; color: var(--muted); }
+.foot-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; }
+.intro p { font-size: 14px; color: var(--muted); }
