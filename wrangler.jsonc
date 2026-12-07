@@ -16,7 +16,7 @@
   // Google sign-in for players. The client ID is public; the secret is a
   // Worker secret (npx wrangler secret put GOOGLE_CLIENT_SECRET) and, for
   // local testing, a line in .dev.vars (never committed)
-  "vars": { "GOOGLE_CLIENT_ID": "927642358913-ahrnv6h39ija4p3i29qbntpde3cuteo9.apps.googleusercontent.com" },
+  "vars": { "GOOGLE_CLIENT_ID": "833924714411-a7jlgji8gbavmdb37qsgmbieabfedstt.apps.googleusercontent.com" },
   "r2_buckets": [
     { "binding": "FILES", "bucket_name": "game-hub" }
   ]
