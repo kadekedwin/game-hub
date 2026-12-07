@@ -79,12 +79,10 @@ async function route(req, env, ctx) {
     return new Response(profilePage(site, listed), { headers: { ...HTML, 'cache-control': 'no-store' } });
   }
   if (parts[0] === 'terms' && parts.length === 1) {
-    if (!p.endsWith('/')) return redirect(p + '/');
     view('terms');
     return html(termsPage(site, listed));
   }
   if (parts[0] === 'privacy' && parts.length === 1) {
-    if (!p.endsWith('/')) return redirect(p + '/');
     view('privacy');
     return html(privacyPage(site, listed));
   }

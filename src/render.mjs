@@ -154,6 +154,7 @@ ${sidebar(site, listed, active)}
 ${topbar(site)}
 <main class="main" id="main">
 ${main}
+<footer class="site-foot"><span>© ${new Date().getFullYear()} ${esc(site.title)}${site.author ? ` · free games by ${esc(site.author)}` : ''}</span><nav aria-label="Legal"><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms of Service</a></nav></footer>
 </main>
 </div>
 </div>
@@ -261,7 +262,10 @@ export function homePage(site, all, { popular = {} } = {}) {
   </section>` : '');
   const genres = [...new Set(games.flatMap(g => g.genres))].sort().map(x => [x, byNew.filter(g => g.genres.includes(x))]).filter(([, l]) => l.length >= 4);
   const big = n > 12;
-  const main = `<h1 class="sr">${esc(site.title)}: ${esc(site.tagline)}</h1>
+  const main = `<section class="intro" data-hero>
+    <h1>${esc(site.title)}</h1>
+    <p>Free browser games you can play right away: no download and no account needed. Sign in with Google if you like, to keep your progress on every device and join the rankings.</p>
+  </section>
   <section class="hero h${top.length}" data-hero>${top.map((g, k) => card(g, k === 0 ? 'big' : '')).join('')}</section>
   ${big ? [pop.length >= 3 ? row('Popular this week', pop.slice(0, 10), '', true) : '', row('New', byNew.slice(0, 12)),
     ...genres.map(([x, l]) => row(x, l.slice(0, 12), `/genre/${slugify(x)}/`))].join('') : ''}
@@ -387,15 +391,19 @@ export function profilePage(site, all = []) {
   return layout({ site, title: 'Your profile', page: 'profile', body: shell({ site, games: all, active: '', main }) });
 }
 
+// how to reach the owner (site.json "contact"): shown on the legal pages
+const contactLine = site => (site.contact ? `<a href="mailto:${esc(site.contact)}">${esc(site.contact)}</a>` : 'the support email shown on Google’s sign-in screen');
+const UPDATED = '8 December 2026';
+
 // ---------- terms of service ----------
 export function termsPage(site, all = []) {
   const main = `<section class="card prose">
     <h1>Terms of Service</h1>
-    <p class="muted">Last updated 7 December 2026. The short version: the games are free, play fair, be kind, and we can't promise the site is always perfect.</p>
+    <p class="muted">Effective ${UPDATED}. The short version: the games are free, play fair, be kind, and we can't promise the site is always perfect.</p>
     <h2>Using ${esc(site.title)}</h2>
     <p>${esc(site.title)} is a free collection of browser games${site.author ? ` made by ${esc(site.author)}` : ''}. You can play as a guest or sign in with Google. By using the site you agree to these terms; if you don't, please don't use it.</p>
-    <h2>Your account</h2>
-    <p>Signing in is optional. You're responsible for what happens with your account, so keep your Google account safe. You can delete your account at any time from <b>Your profile</b>; that erases its progress, as described in the <a href="/privacy/">Privacy</a> page.</p>
+    <h2>Your account and Google sign-in</h2>
+    <p>Signing in is optional and uses “Sign in with Google”. We only receive your name, email address, profile picture and Google account ID, and use them only to run your account, as described in the <a href="/privacy/">Privacy Policy</a>. We never post anything on your behalf, and Google user data is never sold, used for advertising, or used to train or power AI. Signing in is optional. You're responsible for what happens with your account, so keep your Google account safe. You can delete your account at any time from <b>Your profile</b>; that erases its progress, as described in the <a href="/privacy/">Privacy</a> page.</p>
     <h2>Playing fair</h2>
     <p>Please don't cheat, edit your saves or scores, use bots or scripts, look for ways around the save rules, or try to break or overload the site. Progress that breaks a game's rules isn't saved, and players who cheat can be hidden from the rankings or have their account removed.</p>
     <h2>Nicknames</h2>
@@ -406,30 +414,98 @@ export function termsPage(site, all = []) {
     <p>${esc(site.title)} is provided as it is, for free. We do our best to keep it running and your progress safe, but we can't guarantee the site will always be available or free of errors, and we aren't liable for lost progress or any other loss from using it, as far as the law allows.</p>
     <h2>Changes</h2>
     <p>These terms may change as the site grows. If they change in a meaningful way, the date at the top will change too; continuing to use the site means you accept the new terms.</p>
+    <h2>Contact</h2>
+    <p>Questions about these terms: ${contactLine(site)}.</p>
   </section>`;
   return layout({ site, title: 'Terms of Service', page: 'terms', body: shell({ site, games: all, active: 'terms', main }) });
 }
 
 export function privacyPage(site, all = []) {
-  const main = `<section class="card prose">
-    <h1>Privacy</h1>
-    <p class="muted">The short version: we keep your game progress so it can't be lost or tampered with, nothing more, and you can delete it.</p>
-    <h2>Playing as a guest</h2>
-    <p>Your progress in each game is kept on our server, linked to an anonymous ID in a cookie on this browser: no name, no email. It's removed after 400 days without playing (or after 2 days if you never saved anything). Your favourites and playtime stay in your own browser.</p>
-    <h2>Signing in with Google</h2>
-    <p>If you choose to sign in, Google tells us your name, email address and profile picture, and an ID for your Google account. We use them only to show who's signed in and to keep your data together. We never post anything or see your Google password.</p>
-    <p>Signed in, your game progress belongs to your account, so you can continue on any device; your favourites and playtime are saved to it too. Progress you made as a guest on this browser moves into your account. When the account already had its own progress in a game, we ask which one to continue and keep the other under Earlier saves.</p>
-    <h2>Rankings</h2>
-    <p>Signed-in players appear on the public rankings with their best scores, under a short name: your first name and initial, or a name you pick on your profile. You can turn this off on your profile at any time. Guests never appear.</p>
-    <h2>Counting visits</h2>
-    <p>To know which games people play, we count page views and how many visitors come each day. This is anonymous: no cookies are used for it and no IP addresses are kept. A visitor is only recognised within the same day, so nobody can be followed from one day to the next.</p>
-    <h2>What we don't do</h2>
-    <p>No ads, no tracking across sites, no selling or sharing of your data. There's one cookie: the one that links this browser to its progress (and keeps you signed in).</p>
-    <h2>Deleting your data</h2>
-    <p>Signed in, open <b>Your profile</b> (from your picture, top right) and choose <b>Delete my account</b>: your account and all its progress are erased. As a guest, clear this site's cookies in your browser: the progress can no longer be reached and is removed automatically later.</p>
-    ${site.author ? `<p class="muted">${esc(site.title)} is made by ${esc(site.author)}.</p>` : ''}
+  const main = `<section class="card prose legal">
+    <h1>Privacy Policy</h1>
+    <p class="muted">Effective ${UPDATED}. This policy explains what ${esc(site.title)} (${esc(site.title)} at play.kadekedwin.my.id${site.author ? `, made by ${esc(site.author)}` : ''}) collects, why, how long it is kept, who can see it, and how you can delete it.</p>
+
+    <h2>1. What ${esc(site.title)} is</h2>
+    <p>${esc(site.title)} is a free website for playing small browser games. You can play without an account. Signing in with Google is optional and is used only to keep your game progress in an account, so you can continue on any device and appear on the public rankings.</p>
+
+    <h2>2. Information we collect</h2>
+    <h3>a. When you sign in with Google</h3>
+    <p>We use Google Sign-In with the basic scopes <code>openid</code>, <code>email</code> and <code>profile</code>. From Google we receive only:</p>
+    <ul>
+      <li>your <b>name</b>,</li>
+      <li>your <b>email address</b>,</li>
+      <li>your <b>profile picture</b> (its address at Google),</li>
+      <li>your <b>Google account ID</b> (a number that identifies your Google account to us).</li>
+    </ul>
+    <p>We do not receive your Google password, contacts, files, emails or anything else from your Google account, and we never post anything on your behalf.</p>
+    <h3>b. What you create while playing</h3>
+    <ul>
+      <li><b>Game progress</b> for each game (for example the day and money in a café game, or your best wave), and earlier saves you can restore.</li>
+      <li><b>Ranking scores</b>: your best result in each game's rankings.</li>
+      <li>A <b>nickname</b>, if you choose one, and whether you want to appear on the rankings.</li>
+      <li>If you are signed in: your <b>favourites</b> and <b>playtime</b>, so they follow you to other devices.</li>
+    </ul>
+    <h3>c. When you play as a guest</h3>
+    <p>Your game progress is kept on our server and linked to a random, anonymous ID stored in a cookie on your browser. It contains no name or email. Favourites, playtime and game settings stay in your own browser (its local storage) and are not sent to us.</p>
+    <h3>d. Visit counts</h3>
+    <p>To know which games are played, we count page views per day. To count unique visitors without tracking anyone, we combine the visitor's IP address and browser type with a secret that changes every day and keep only the resulting code; the IP address itself is not stored, and the code can't be linked across days. Our hosting provider, Cloudflare, processes IP addresses to deliver and protect the website.</p>
+
+    <h2>3. How we use it</h2>
+    <ul>
+      <li>To sign you in and show you your own name, email and picture on your profile.</li>
+      <li>To save, load and restore your game progress, on any device you sign in on.</li>
+      <li>To show the public rankings, under your nickname (or your first name and initial).</li>
+      <li>To check that saved progress follows each game's rules (to stop cheating), and to keep the site working and secure.</li>
+    </ul>
+    <p>We do <b>not</b> use your information for advertising, we do not sell it, we do not build profiles of you, and we do not use it for any automated decisions about you.</p>
+
+    <h2>4. Google user data</h2>
+    <p>${esc(site.title)}'s use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. Google user data is used only to provide the sign-in and account features described above. It is never sold, never used for advertising, never shared with anyone except as described in section 5, never read by people (except when you ask us for help or the law requires it), and never used to develop, train or improve AI or machine-learning models or to generate any content.</p>
+
+    <h2>5. Who can see it and who we share it with</h2>
+    <ul>
+      <li><b>Other players</b> see only your nickname (or first name and initial) and your ranking scores, and only if you're on the rankings. <b>Your email address is never shown to other players.</b></li>
+      <li><b>The site's administrator</b> can see account details (name, email, progress) to run the site and to remove cheating or abuse.</li>
+      <li><b>Cloudflare</b> hosts the website, its database and its file storage, and processes data on our behalf only to provide that service.</li>
+      <li><b>Google</b> provides the sign-in.</li>
+    </ul>
+    <p>We don't share your information with anyone else, except if required by law.</p>
+
+    <h2>6. Cookies and local storage</h2>
+    <ul>
+      <li><code>hub_player</code>: keeps you signed in, or links a guest browser to its progress. Needed for the site to work.</li>
+      <li><code>hub_oauth</code>: used for up to 10 minutes during Google sign-in, to protect it.</li>
+      <li><code>hub_admin</code>: only for the site's administrator.</li>
+      <li>Your browser's local storage keeps favourites, playtime and game settings on your device.</li>
+    </ul>
+    <p>We use no advertising, analytics or tracking cookies, and no third-party trackers.</p>
+
+    <h2>7. How long we keep it</h2>
+    <ul>
+      <li><b>Accounts</b>: until you delete your account. Deleting it erases your account, its progress, earlier saves and ranking scores straight away.</li>
+      <li><b>Guest progress</b>: deleted after 400 days without playing, or after 2 days if nothing was ever saved.</li>
+      <li><b>Visit counts</b>: kept only as daily totals.</li>
+    </ul>
+
+    <h2>8. Your choices and rights</h2>
+    <ul>
+      <li><b>Delete your account</b> at any time: sign in, open <b>Your profile</b> and choose <b>Delete my account</b>.</li>
+      <li><b>Change your nickname</b> or <b>hide yourself from the rankings</b> on your profile.</li>
+      <li><b>Remove ${esc(site.title)}'s access to your Google account</b> at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</li>
+      <li>As a guest, clear this site's cookies in your browser; the progress can then no longer be reached and is deleted later.</li>
+      <li>To ask for a copy of your data, a correction, or deletion, contact us (section 11).</li>
+    </ul>
+
+    <h2>9. Security</h2>
+    <p>All traffic uses HTTPS. Sign-in sessions are stored only as one-way hashes, the administrator password is stored only as a salted hash, and we keep only the data listed above.</p>
+
+    <h2>10. Children</h2>
+    <p>${esc(site.title)} is not directed at children under 13, and we don't knowingly collect personal information from them. If you believe a child has created an account, contact us and we will delete it.</p>
+
+    <h2>11. Changes and contact</h2>
+    <p>If this policy changes, the date at the top changes too. Questions or requests about your data: ${contactLine(site)}.</p>
   </section>`;
-  return layout({ site, title: 'Privacy', page: 'privacy', body: shell({ site, games: all, active: 'privacy', main }) });
+  return layout({ site, title: 'Privacy Policy', desc: `How ${site.title} handles your data`, page: 'privacy', body: shell({ site, games: all, active: 'privacy', main }) });
 }
 
 export function notFoundPage(site, all = []) {
