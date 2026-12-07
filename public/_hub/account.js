@@ -389,7 +389,7 @@
           <div class="pf-rk-places">
             ${p.rankBanned ? '<p class="notice">You’re hidden from the rankings by the site’s admin.</p>' : ''}
             ${r.hubRank || r.ranks.length ? `<ul class="pf-rlist">
-              ${r.hubRank ? `<li><a href="/rankings/"><span class="rk-pos ${p.ranked && !p.rankBanned ? 'you' : ''}">#${r.hubRank.rank}</span><span><b>Hub champions</b><small>All games</small></span><span class="rk-score">${r.hubRank.points.toLocaleString('en-US')} pts</span></a></li>` : ''}
+              ${r.hubRank ? `<li><a href="/rankings/"><span class="rk-pos ${p.ranked && !p.rankBanned ? 'you' : ''}">#${r.hubRank.rank}</span><span><b>Champions</b><small>All games</small></span><span class="rk-score">${r.hubRank.points.toLocaleString('en-US')} pts</span></a></li>` : ''}
               ${r.ranks.map(x => `<li><a href="/rankings/${x.slug}/?board=${x.board}"><span class="rk-pos ${p.ranked && !p.rankBanned ? 'you' : ''}">#${x.rank}</span><span><b>${esc(x.title)}</b><small>${esc(r.games.find(g => g.slug === x.slug)?.title || x.slug)}</small></span><span class="rk-score">${esc(x.shown)}</span></a></li>`).join('')}
             </ul>${p.ranked ? '' : '<p class="fine">Rankings are off: these are the places you’d have.</p>'}`
             : `<div class="pf-empty">${TROPHY}<b>No places yet</b><span>Play a game: your best score puts you on its ranking.</span></div>`}

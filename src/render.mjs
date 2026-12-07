@@ -180,11 +180,11 @@ const meBox = (scope, board = '') => `<div class="rk-me" data-rank-me="${esc(sco
 export function rankingsPage(site, all, { rows, games }) {
   const main = `<section class="page-head">
     <h1>Rankings</h1>
-    <p class="muted">The best players across the hub. Every score comes from progress the server checked, so it's earned.</p>
+    <p class="muted">The best players across ${esc(site.title)}. Every score comes from progress the server checked, so it's earned.</p>
   </section>
   <section class="row">
     <div class="card rk-main">
-      <div class="card-head"><h2>Hub champions</h2><span class="muted">Points from every game's ranking</span></div>
+      <div class="card-head"><h2>Champions</h2><span class="muted">Points from every game's ranking</span></div>
       ${rows.length ? `${podium(rows, r => points(r.points), 'hub')}
         ${rows.length > 3 ? `<ol class="rk-list" data-board="hub">${rows.slice(3, 50).map(r => rkRow(r, points(r.points), r.games.map(x => `#${x.rank} ${esc(x.title)}`).join(' · '))).join('')}</ol>` : ''}` : noRanks()}
     </div>
