@@ -18,6 +18,6 @@
   // local testing, a line in .dev.vars (never committed)
   "vars": { "GOOGLE_CLIENT_ID": "927642358913-ahrnv6h39ija4p3i29qbntpde3cuteo9.apps.googleusercontent.com" },
   "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "game-hub-files" }
+    { "binding": "FILES", "bucket_name": "game-hub" }
   ]
 }
