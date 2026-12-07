@@ -12,7 +12,7 @@
     "Arcade",
     "Waves"
   ],
-  "controls": "Mouse: look and aim · Click: throw · Hold: big throw\nWASD: waddle · Space: belly slide · Esc: pause\nStand on a snow pile to scoop more snowballs. Needs a mouse and keyboard.",
+  "controls": "Mouse: look and aim · Click: throw · Hold: big throw\nWASD: waddle · Space: belly slide · Esc: pause\nTouch (landscape): left thumb waddles · drag right side to look · ❄ throws (hold for a big one) · ⤵ slides\nStand on a snow pile to scoop more snowballs.",
   "released": "2026-12-06",
   "status": "published",
   "featured": false,
@@ -24,5 +24,5 @@
     "shot-2.jpg",
     "shot-3.jpg"
   ],
-  "version": 6
+  "version": 8
 }
