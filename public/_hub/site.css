@@ -737,3 +737,10 @@ body.genres-open .genre-pop { display: flex; }
 .legal ul { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; color: var(--ink-2); }
 .legal p { color: var(--ink-2); }
 .legal code { background: var(--raise); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+
+/* home: about the site (what it is, what Google sign-in is for) */
+.about-hub { display: flex; flex-direction: column; gap: 14px; }
+.about-hub h2 { font-size: 20px; }
+.about-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px 26px; }
+.about-cols h3 { font-size: 15px; margin-bottom: 6px; }
+.about-cols p { color: var(--ink-2); font-size: 14px; line-height: 1.6; }

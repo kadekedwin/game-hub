@@ -273,8 +273,25 @@ export function homePage(site, all, { popular = {} } = {}) {
     ${big ? '<div class="shelf-head"><h2>All games</h2></div>' : ''}
     <div class="grid" id="all">${games.map(g => card(g, top.includes(g) ? 'in-top' : '')).join('')}</div>
     <p class="empty-note" data-none hidden>No games match your search.</p>
+  </section>
+  <section class="card about-hub" data-hero>
+    <h2>About ${esc(site.title)}</h2>
+    <div class="about-cols">
+      <div>
+        <h3>What it is</h3>
+        <p>${esc(site.title)} is a free website for playing small browser games${site.author ? ` made by ${esc(site.author)}` : ''}, like a café to run or an igloo to defend. Every game runs right here in your browser: no download, no payment and no account needed. Anyone can browse the games, read about them and play them.</p>
+      </div>
+      <div>
+        <h3>Sign in with Google (optional)</h3>
+        <p>Signing in only keeps your game progress in an account, so you can continue on any device, and lets you appear on the rankings under a nickname. We receive just your name, email address, profile picture and Google account ID, and use them for nothing else.</p>
+      </div>
+      <div>
+        <h3>No AI, no ads, no selling</h3>
+        <p>${esc(site.title)} does not use AI and does not create, edit or generate images of people. Google user data is never used for AI, never used to generate any content, never used for advertising and never sold. Details are in the <a href="/privacy">Privacy Policy</a> and <a href="/terms">Terms of Service</a>.</p>
+      </div>
+    </div>
   </section>`;
-  return layout({ site, page: 'home', body: shell({ site, games: all, active: 'home', main }) });
+  return layout({ site, page: 'home', desc: `${site.title}: free browser games. Play right away, no download and no account needed.`, body: shell({ site, games: all, active: 'home', main }) });
 }
 
 // ---------- one genre ----------
