@@ -53,6 +53,7 @@ const ICONS = {
   tag: '<path d="M4 4.5h7.2l8.3 8.3-6.7 6.7-8.8-8.6z"/><circle cx="8.6" cy="9" r="1.4"/>',
   shield: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>',
   doc: '<path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14 3.5V8h5M10 12.5h6M10 16h6"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
 };
 export const ic = (name, size = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -138,6 +139,7 @@ function sidebar(site, games, active) {
     <div class="genre-pop" id="genre-pop"><span class="side-h">Genres</span>${genres.map(x => `<a href="/genre/${slugify(x)}/"${active === 'genre:' + slugify(x) ? ' class="on" aria-current="page"' : ''}>${esc(x)}</a>`).join('')}</div></div>` : ''}
   </nav>
   <div class="rail-end">
+    <a href="/about/" data-tip="About"${active === 'about' ? ' class="on"' : ''}>${ic('info', 22)}<span>About</span></a>
     <a href="/privacy/" data-tip="Privacy"${active === 'privacy' ? ' class="on"' : ''}>${ic('shield', 22)}<span>Privacy</span></a>
     <a href="/terms/" data-tip="Terms"${active === 'terms' ? ' class="on"' : ''}>${ic('doc', 22)}<span>Terms</span></a>
     <small class="rail-foot">© ${new Date().getFullYear()} ${esc(site.title)}${site.author ? ` · by ${esc(site.author)}` : ''}</small>
@@ -391,6 +393,28 @@ export function profilePage(site, all = []) {
 // how to reach the owner (site.json "contact"): shown on the legal pages
 const contactLine = site => (site.contact ? `<a href="mailto:${esc(site.contact)}">${esc(site.contact)}</a>` : 'the support email shown on Google’s sign-in screen');
 const UPDATED = '8 December 2026';
+
+// ---------- about: what the site is, and how Google sign-in is used ----------
+export function aboutPage(site, all = []) {
+  const listed = all.filter(isListed);
+  const main = `<section class="card prose legal">
+    <h1>About ${esc(site.title)}</h1>
+    <p class="lead">${esc(site.title)} is a free website for playing small browser games${site.author ? ` made by ${esc(site.author)}` : ''}.</p>
+    <h2>What you can do</h2>
+    <ul>
+      <li>Play every game for free, right in your browser: no download, no payment and no account needed.${listed.length ? ` Games include ${listed.slice(0, 3).map(g => esc(g.title)).join(', ')}.` : ''}</li>
+      <li>Browse the games, read about them, and see the public rankings, without signing in.</li>
+      <li>Optionally sign in with Google to keep your game progress in an account, continue on any device, and appear on the rankings under a nickname.</li>
+    </ul>
+    <h2>How Google sign-in is used</h2>
+    <p>Signing in is optional. ${esc(site.title)} asks Google only for the basic <code>openid</code>, <code>email</code> and <code>profile</code> scopes and receives just your name, email address, profile picture and Google account ID. They are used only to run your account: to save and load your game progress and to show your nickname on the rankings. Your email address is never shown to other players.</p>
+    <h2>No AI, no ads, no selling</h2>
+    <p>${esc(site.title)} does not use AI and does not create, edit or generate images of people or any other content from your data. Google user data is never used for AI or machine learning, never used for advertising, and never sold or shared, as required by the Google API Services User Data Policy, including its Limited Use requirements.</p>
+    <h2>More</h2>
+    <p>Read the <a href="/privacy/">Privacy Policy</a> and the <a href="/terms/">Terms of Service</a>, or <a href="/">start playing</a>.</p>
+  </section>`;
+  return layout({ site, title: 'About', desc: `${site.title}: free browser games${site.author ? ` by ${site.author}` : ''}. Play instantly, no account needed.`, page: 'about', body: shell({ site, games: all, active: 'about', main }) });
+}
 
 // ---------- terms of service ----------
 export function termsPage(site, all = []) {

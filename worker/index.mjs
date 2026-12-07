@@ -5,7 +5,7 @@
 //
 // Addresses are exactly the same as the old static site, so favourites,
 // playtime and old in-browser saves (games bring them to the server once) carry over.
-import { homePage, genrePage, listPage, gamePage, playPage, notFoundPage, privacyPage, termsPage, profilePage, rankingsPage, gameRankingPage } from '../src/render.mjs';
+import { homePage, genrePage, listPage, gamePage, playPage, notFoundPage, privacyPage, termsPage, aboutPage, profilePage, rankingsPage, gameRankingPage } from '../src/render.mjs';
 import { isListed, validSlug, slugify, MIME, extOf } from '../src/shared.mjs';
 import { loadSite, loadGames } from './data.mjs';
 import { handleApi } from './api.mjs';
@@ -77,6 +77,10 @@ async function route(req, env, ctx) {
   if (parts[0] === 'profile' && parts.length === 1) {
     if (!p.endsWith('/')) return redirect(p + '/');
     return new Response(profilePage(site, listed), { headers: { ...HTML, 'cache-control': 'no-store' } });
+  }
+  if (parts[0] === 'about' && parts.length === 1) {
+    view('about');
+    return html(aboutPage(site, listed));
   }
   if (parts[0] === 'terms' && parts.length === 1) {
     view('terms');
