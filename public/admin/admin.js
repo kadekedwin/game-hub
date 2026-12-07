@@ -48,7 +48,7 @@ function showGate(setup, minLength = 8) {
     ${setup ? '<label class="f">Repeat it<input type="password" name="again" required autocomplete="new-password"></label>' : ''}
     <p class="gate-err" role="alert"></p>
     <button class="btn green" type="submit">${setup ? 'Set password and open admin' : 'Log in'}</button>
-    <p class="note">Forgot it? Run <code>npm run admin:reset</code> in the project, then set a new one here.</p>
+    <p class="note">Forgot it? In the project folder, in your own Terminal: <code>npm run admin:password -- --remote</code> (on this computer: <code>-- --local</code>).</p>
   </form>`;
   const f = $('#gate-form'), err = $('.gate-err', f);
   $('[name=password]', f).focus();

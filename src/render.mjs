@@ -52,6 +52,7 @@ const ICONS = {
   menu: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
   tag: '<path d="M4 4.5h7.2l8.3 8.3-6.7 6.7-8.8-8.6z"/><circle cx="8.6" cy="9" r="1.4"/>',
   shield: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>',
+  doc: '<path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14 3.5V8h5M10 12.5h6M10 16h6"/>',
 };
 export const ic = (name, size = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -138,6 +139,7 @@ function sidebar(site, games, active) {
   </nav>
   <div class="rail-end">
     <a href="/privacy/" data-tip="Privacy"${active === 'privacy' ? ' class="on"' : ''}>${ic('shield', 22)}<span>Privacy</span></a>
+    <a href="/terms/" data-tip="Terms"${active === 'terms' ? ' class="on"' : ''}>${ic('doc', 22)}<span>Terms</span></a>
     <small class="rail-foot">© ${new Date().getFullYear()} ${esc(site.title)}${site.author ? ` · by ${esc(site.author)}` : ''}</small>
   </div>
 </aside>
@@ -383,6 +385,29 @@ export function playPage(site, g) {
 export function profilePage(site, all = []) {
   const main = `<div class="profile" data-profile><section class="card"><p class="muted">Loading your profile…</p></section></div>`;
   return layout({ site, title: 'Your profile', page: 'profile', body: shell({ site, games: all, active: '', main }) });
+}
+
+// ---------- terms of service ----------
+export function termsPage(site, all = []) {
+  const main = `<section class="card prose">
+    <h1>Terms of Service</h1>
+    <p class="muted">Last updated 7 December 2026. The short version: the games are free, play fair, be kind, and we can't promise the site is always perfect.</p>
+    <h2>Using ${esc(site.title)}</h2>
+    <p>${esc(site.title)} is a free collection of browser games${site.author ? ` made by ${esc(site.author)}` : ''}. You can play as a guest or sign in with Google. By using the site you agree to these terms; if you don't, please don't use it.</p>
+    <h2>Your account</h2>
+    <p>Signing in is optional. You're responsible for what happens with your account, so keep your Google account safe. You can delete your account at any time from <b>Your profile</b>; that erases its progress, as described in the <a href="/privacy/">Privacy</a> page.</p>
+    <h2>Playing fair</h2>
+    <p>Please don't cheat, edit your saves or scores, use bots or scripts, look for ways around the save rules, or try to break or overload the site. Progress that breaks a game's rules isn't saved, and players who cheat can be hidden from the rankings or have their account removed.</p>
+    <h2>Nicknames</h2>
+    <p>Your nickname is shown to other players on the rankings. Don't use a name that is offensive, impersonates someone, or contains personal details like an email address or phone number. Names like that can be reset without notice.</p>
+    <h2>The games and the site</h2>
+    <p>The games, their art, music and code belong to their creator. You may play them here and share links to them, but not copy, resell or republish them elsewhere. Games can be updated, changed or taken down at any time, and rankings or progress may occasionally need to be corrected or reset.</p>
+    <h2>No guarantees</h2>
+    <p>${esc(site.title)} is provided as it is, for free. We do our best to keep it running and your progress safe, but we can't guarantee the site will always be available or free of errors, and we aren't liable for lost progress or any other loss from using it, as far as the law allows.</p>
+    <h2>Changes</h2>
+    <p>These terms may change as the site grows. If they change in a meaningful way, the date at the top will change too; continuing to use the site means you accept the new terms.</p>
+  </section>`;
+  return layout({ site, title: 'Terms of Service', page: 'terms', body: shell({ site, games: all, active: 'terms', main }) });
 }
 
 export function privacyPage(site, all = []) {
