@@ -14,7 +14,7 @@ export const slugify = s => String(s).toLowerCase().normalize('NFKD').replace(/[
 export const validSlug = s => typeof s === 'string' && s.length <= 60 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
 export const validFile = s => typeof s === 'string' && /^[a-z0-9][a-z0-9._-]{0,80}$/i.test(s) && !s.includes('..');
 
-export const SITE_DEFAULT = { title: 'Pixel Skull by Kadek Edwin', tagline: 'Free browser games', author: '' };
+export const SITE_DEFAULT = { title: 'Pixel Skull', tagline: 'Free browser games', author: '' };
 
 const list = v => (Array.isArray(v) ? v : String(v || '').split(','))
   .map(x => String(x).trim()).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 20);
