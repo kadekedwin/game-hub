@@ -783,3 +783,32 @@ body.genres-open .genre-pop { display: flex; }
 .hd-opt { color: var(--muted); font-weight: 700; }
 .pf-actions { display: flex; gap: 8px; align-self: flex-start; margin-left: auto; }
 @media (max-width: 640px) { .pf-actions { margin-left: 0; width: 100%; } .pf-actions .btn { flex: 1; justify-content: center; } }
+
+/* account menu header: a label, not a button */
+.am-who { flex-direction: row; align-items: center; gap: 10px; padding: 8px 10px 12px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.am-av { width: 34px; height: 34px; border-radius: 11px; overflow: hidden; flex: none; display: grid; place-items: center; background: var(--raise); font-weight: 900; font-size: 15px; }
+.am-av img { width: 100%; height: 100%; object-fit: cover; }
+.am-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.am-txt b { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-txt small { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.am-txt small:only-child { color: var(--ink); font-weight: 800; font-size: 14.5px; }
+/* profile: the @username as the title when there's no display name */
+.pf-who h1 + .pf-handle { margin-top: 0; }
+.pf-who .pf-handle:first-child { font-size: 30px; font-weight: 900; color: var(--ink); line-height: 1.15; }
+.pf-out-link { width: 36px; padding: 0 !important; display: inline-grid; place-items: center; }
+
+/* profile: plain game cards */
+.pf-gart { position: relative; }
+.pf-gplay { position: absolute; left: 10px; bottom: 10px; padding: 5px 11px; border-radius: 99px; background: rgba(10, 10, 12, .72); color: #fff;
+  font-size: 12.5px; font-weight: 800; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.pf-gart:hover .pf-gplay { background: var(--green); }
+.pf-gcard .pf-gbody { gap: 3px; padding: 12px 14px 14px; }
+.pf-gcard h3 { font-size: 16px; }
+.pf-gcard h3 a { color: var(--ink); text-decoration: none; }
+.pf-gcard h3 a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pf-gsum { font-weight: 800; font-size: 14px; color: var(--ink-2); }
+.pf-gmeta { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.pf-gcard .pf-earlier { margin-top: 8px; }
+/* profile rankings: the list, the switch under it */
+.pf-rk { grid-template-columns: 1fr; gap: 14px; }
+.pf-rk-me { padding: 0; background: none; }

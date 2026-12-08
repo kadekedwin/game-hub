@@ -210,7 +210,7 @@
       el.innerHTML = `<button class="avatar" type="button" aria-haspopup="menu" aria-expanded="false" title="${esc(me.displayName || 'Your account')}">
           ${me.picture ? `<img src="${esc(me.picture)}" alt="" referrerpolicy="no-referrer">` : `<span>${initial}</span>`}</button>
         <div class="acct-menu" role="menu" hidden>
-          <div class="am-who"><b>${esc(me.displayName || 'Signed in')}</b>${me.nickname ? `<small>@${esc(me.username)}</small>` : ''}</div>
+          <div class="am-who"><span class="am-av">${me.picture ? `<img src="${esc(me.picture)}" alt="" referrerpolicy="no-referrer">` : initial}</span><span class="am-txt">${me.nickname ? `<b>${esc(me.displayName)}</b>` : ''}<small>@${esc(me.username || '')}</small></span></div>
           <a href="/profile/" role="menuitem">Your profile</a>
           <button type="button" role="menuitem" data-acct="signout">Sign out</button>
         </div>`;
@@ -366,7 +366,7 @@
   function ownPage() {
     const pp = document.querySelector('[data-pp]'), own = document.querySelector('[data-pp-own]');
     if (!pp || !own || !me || pp.dataset.pp !== me.username) return;
-    own.innerHTML = `<span class="pill">This is you</span><button class="btn soft small" type="button" data-acct="nick">Edit profile</button>`;
+    own.innerHTML = `<span class="pill">This is you</span>`;
     own.hidden = false;
   }
 
@@ -391,11 +391,11 @@
       <section class="card pf-head">
         <span class="pf-avatar">${p.picture ? `<img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : initial}</span>
         <div class="pf-who">
-          <h1>${esc(p.displayName)}</h1>
-          ${p.nickname ? `<p class="pf-handle">@${esc(p.username)}</p>` : ''}
+          ${p.nickname ? `<h1>${esc(p.displayName)}</h1>` : ''}
+          <p class="pf-handle">@${esc(p.username)}</p>
           <p class="pf-meta"><span>Member since ${esc(longDate(p.created_at))}</span><span>Signed in on ${r.devices} device${r.devices === 1 ? '' : 's'}</span>${r.lastSync ? `<span>Last synced ${esc(ago(r.lastSync))}</span>` : ''}</p>
         </div>
-        <div class="pf-actions"><a class="btn soft small" href="/@${esc(p.username)}">Public page</a><button class="btn soft small" type="button" data-acct="nick">Edit profile</button></div>
+        <div class="pf-actions"><button class="btn soft small" type="button" data-acct="nick">Edit profile</button><a class="btn soft small icon pf-out-link" href="/@${esc(p.username)}" title="Your public page" aria-label="Your public page"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 16 16 8M9.5 8H16v6.5"/></svg></a></div>
       </section>
 
       <div class="pf-kpis">
@@ -410,20 +410,19 @@
         ${r.games.length ? `<div class="pf-grid">${r.games.map(g => {
           const earlier = r.backups.filter(b => b.scope === g.slug);
           const a = ncArt(g.slug, g.title);
+          const meta = [g.seconds ? `${playtime(g.seconds)} played` : '', g.sessions ? `${g.sessions} session${g.sessions === 1 ? '' : 's'}` : '', g.lastPlayed ? ago(new Date(g.lastPlayed).toISOString()) : ''].filter(Boolean).join(' · ');
           return `<article class="pf-gcard">
-            <a class="pf-gart" href="/game/${g.slug}/" aria-label="${esc(g.title)}">${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : `<span class="nocover nc-${a.n}"><span class="nc-title">${esc(g.title)}</span></span>`}</a>
+            <a class="pf-gart" href="${g.playable ? `/play/${g.slug}/` : `/game/${g.slug}/`}" aria-label="${g.playable ? (g.save ? 'Continue ' : 'Play ') : ''}${esc(g.title)}">
+              ${g.cover ? `<img src="${esc(g.cover)}" alt="" loading="lazy">` : `<span class="nocover nc-${a.n}"><span class="nc-title">${esc(g.title)}</span></span>`}
+              <span class="pf-gplay">${g.playable ? `▶ ${g.save ? 'Continue' : 'Play'}` : 'Back soon'}</span>
+            </a>
             <div class="pf-gbody">
-              <div class="pf-gtop"><h3><a href="/game/${g.slug}/">${esc(g.title)}</a></h3>${g.playable ? '' : '<span class="pill">Back soon</span>'}</div>
-              ${g.save ? `<p class="pf-prog"><i></i><b>${esc(g.save.summary || 'Progress saved')}</b><small>${esc(ago(g.save.updatedAt))}</small></p>` : '<p class="pf-prog none">No progress yet</p>'}
-              <dl class="pf-gstats">
-                <div><dt>Played</dt><dd>${playtime(g.seconds)}</dd></div>
-                <div><dt>Sessions</dt><dd>${g.sessions}</dd></div>
-                <div><dt>Last</dt><dd>${g.lastPlayed ? esc(ago(new Date(g.lastPlayed).toISOString())) : '—'}</dd></div>
-              </dl>
+              <h3><a href="/game/${g.slug}/">${esc(g.title)}</a></h3>
+              <p class="pf-gsum">${g.save ? esc(g.save.summary || 'Progress saved') : '<span class="muted">No progress yet</span>'}</p>
+              ${meta ? `<p class="pf-gmeta">${esc(meta)}</p>` : ''}
               ${earlier.length ? `<details class="pf-earlier"><summary>Earlier saves · ${earlier.length}</summary><ul>${earlier.map(b => `<li>
                   <span>${esc(b.summary || 'Saved progress')}<small>${esc(ago(b.saved_at))}</small></span>
                   <button class="btn soft small" type="button" data-restore="${b.id}" data-title="${esc(g.title)}" data-summary="${esc(b.summary || 'this save')}">Restore</button></li>`).join('')}</ul></details>` : ''}
-              ${g.playable ? `<a class="btn green pf-gbtn" href="/play/${g.slug}/">${g.save ? 'Continue' : 'Play'}</a>` : ''}
             </div>
           </article>`;
         }).join('')}</div>` : `<div class="pf-empty">${GRID_IC}<b>No games played yet</b><span>Pick one on the <a href="/">home page</a>: your progress shows up here.</span></div>`}
@@ -441,13 +440,6 @@
             : `<div class="pf-empty">${TROPHY}<b>No places yet</b><span>Play a game: your best score puts you on its ranking.</span></div>`}
           </div>
           <form class="pf-rk-me" data-rname>
-            <h3>How you appear</h3>
-            <div class="pf-preview ${p.ranked ? '' : 'off'}">
-              <span class="rk-av" data-pav style="--h:${nameHue(p.displayName)}">${esc([...p.displayName][0] || '?').toUpperCase()}</span>
-              <b data-pname>${esc(p.displayName)}</b>
-              <span class="pill" data-poff ${p.ranked ? 'hidden' : ''}>Hidden</span>
-            </div>
-            <p class="fine">Your name and @${esc(p.username)}, never your email. <button class="linkbtn" type="button" data-acct="nick">Edit</button></p>
             <label class="switch"><input type="checkbox" name="ranked" role="switch" ${p.ranked ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>Show me on the rankings</span></label>
           </form>
         </div>
@@ -461,8 +453,6 @@
     const form = el.querySelector('[data-rname]');
     form.onsubmit = e => e.preventDefault();
     form.ranked.onchange = async () => {
-      form.querySelector('[data-poff]').hidden = form.ranked.checked;
-      form.querySelector('.pf-preview').classList.toggle('off', !form.ranked.checked);
       const res = await api('PUT', '/profile', { ranked: form.ranked.checked });
       if (res.status !== 200) return toast(res.body.error || "That didn't work. Please try again.");
       toast(form.ranked.checked ? 'You’re on the rankings' : 'You’re hidden from the rankings');
