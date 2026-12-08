@@ -9,15 +9,18 @@
 import { loadRules } from './rules.mjs';
 import { loadGames } from './data.mjs';
 import { isListed } from '../src/shared.mjs';
+import { assignUsername } from './usernames.mjs';
 
 const VISIBLE = 'p.guest = 0 AND p.ranked = 1 AND p.rank_banned = 0';
 const TOP = 100;
 const now = () => new Date().toISOString();
 
-// the name shown on rankings: the one the player picked, or first name + initial
-// (never anything that looks like an email: other players see this)
+// the name other players see: the nickname the player picked, else their
+// @username (older accounts without one yet: first name + initial). Never
+// anything that looks like an email.
 export function displayName(p) {
   if (p.nickname) return p.nickname;
+  if (p.username) return p.username;
   const parts = String(p.name || '').includes('@') ? [] : String(p.name || '').trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return 'Player';
   return parts[0].slice(0, 16) + (parts[1] ? ` ${[...parts[1]][0].toUpperCase()}.` : '');
@@ -82,11 +85,13 @@ export async function gameBoards(env, g, { limit = TOP } = {}) {
   const rules = await loadRules(env, g);
   if (!rules?.rankings?.length || rules.broken) return [];
   await ensureBoards(env, g, rules);
-  const res = await env.DB.batch(rules.rankings.map(b => env.DB.prepare(`SELECT s.player_id AS pid, p.name, p.nickname, s.value, s.value2, s.at FROM scores s JOIN players p ON p.id = s.player_id
+  const res = await env.DB.batch(rules.rankings.map(b => env.DB.prepare(`SELECT s.player_id AS pid, p.name, p.nickname, p.username, s.value, s.value2, s.at FROM scores s JOIN players p ON p.id = s.player_id
     WHERE s.slug = ? AND s.board = ? AND ${VISIBLE} ORDER BY s.value DESC, s.value2 DESC, s.at ASC LIMIT ?`).bind(g.slug, b.id, limit)));
+  // accounts from before usernames get theirs now (their page is linked from here)
+  for (const r of res.flatMap(x => x.results)) if (!r.username) r.username = await assignUsername(env, r.pid);
   return rules.rankings.map((b, i) => ({
     id: b.id, title: b.title, about: b.about || '',
-    rows: res[i].results.map((r, k) => ({ rank: k + 1, pid: r.pid, name: displayName(r), shown: shown(b, r.value, r.value2), at: r.at })), // pid: server-side only
+    rows: res[i].results.map((r, k) => ({ rank: k + 1, pid: r.pid, name: displayName(r), user: r.username, shown: shown(b, r.value, r.value2), at: r.at })), // pid: server-side only
     def: b,
   }));
 }
@@ -121,7 +126,7 @@ export async function hubRanking(env, { games } = {}) {
   const ids = new Map();
   for (const { g, board } of per) {
     for (const r of board.rows) {
-      const e = ids.get(r.pid) || { pid: r.pid, name: r.name, points: 0, games: [] };
+      const e = ids.get(r.pid) || { pid: r.pid, name: r.name, user: r.user, points: 0, games: [] };
       e.points += TOP + 1 - r.rank;
       e.games.push({ slug: g.slug, title: g.title, rank: r.rank });
       ids.set(r.pid, e);

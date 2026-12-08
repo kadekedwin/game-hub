@@ -5,12 +5,12 @@
 //
 // Addresses are exactly the same as the old static site, so favourites,
 // playtime and old in-browser saves (games bring them to the server once) carry over.
-import { homePage, genrePage, listPage, gamePage, playPage, notFoundPage, privacyPage, termsPage, aboutPage, profilePage, rankingsPage, gameRankingPage } from '../src/render.mjs';
+import { homePage, genrePage, listPage, gamePage, playPage, notFoundPage, privacyPage, termsPage, aboutPage, profilePage, playerPage, rankingsPage, gameRankingPage } from '../src/render.mjs';
 import { isListed, validSlug, slugify, MIME, extOf } from '../src/shared.mjs';
 import { loadSite, loadGames } from './data.mjs';
 import { handleApi } from './api.mjs';
 import { loggedIn } from './auth.mjs';
-import { handleAuth, handlePlayerApi } from './players.mjs';
+import { handleAuth, handlePlayerApi, publicProfile } from './players.mjs';
 import { countView } from './analytics.mjs';
 import { gameBoards, hubRanking } from './rankings.mjs';
 
@@ -91,6 +91,16 @@ async function route(req, env, ctx) {
     return html(privacyPage(site, listed));
   }
   // rankings: the hub's, and each game's
+  // a player's public page: /@username
+  if (parts.length === 1 && parts[0].startsWith('@')) {
+    const name = decodeURIComponent(parts[0].slice(1));
+    if (!/^[a-zA-Z][a-zA-Z0-9_.]{2,23}$/.test(name)) return notFound();
+    if (name !== name.toLowerCase() || p.endsWith('/')) return redirect('/@' + name.toLowerCase());
+    const pp = await publicProfile(env, name);
+    if (!pp) return notFound();
+    view('player');
+    return html(playerPage(site, listed, pp));
+  }
   if (parts[0] === 'rankings' && parts.length === 1) {
     if (!p.endsWith('/')) return redirect(p + '/');
     view('rankings');

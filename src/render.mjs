@@ -54,6 +54,7 @@ const ICONS = {
   shield: '<path d="M12 3.5 19 6v5.5c0 4.3-3 7.6-7 9-4-1.4-7-4.7-7-9V6z"/>',
   doc: '<path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14 3.5V8h5M10 12.5h6M10 16h6"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
 };
 export const ic = (name, size = 20) => `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 
@@ -167,11 +168,12 @@ const nameHue = n => [...String(n)].reduce((h, c) => (h * 31 + c.codePointAt(0))
 const avatar = n => `<span class="rk-av" style="--h:${nameHue(n)}" aria-hidden="true">${esc([...String(n).trim()][0] || '?').toUpperCase()}</span>`;
 const pos = r => `<span class="rk-pos ${r <= 3 ? 'm' + r : ''}">${r}</span>`;
 // one row; `sub` = a small second line
-const rkRow = (r, score, sub = '') => `<li class="rk-row" data-rank="${r.rank}">${pos(r.rank)}${avatar(r.name)}<span class="rk-name"><b>${esc(r.name)}</b>${sub ? `<small>${sub}</small>` : ''}</span><span class="rk-score">${score}</span></li>`;
+const who = r => (r.user ? `href="/@${esc(r.user)}" title="@${esc(r.user)}"` : '');
+const rkRow = (r, score, sub = '') => `<li class="rk-row" data-rank="${r.rank}">${pos(r.rank)}<a class="rk-who" ${who(r)}>${avatar(r.name)}<span class="rk-name"><b>${esc(r.name)}</b>${sub ? `<small>${sub}</small>` : ''}</span></a><span class="rk-score">${score}</span></li>`;
 // the top three on a podium (2 · 1 · 3), then the rest as a list
 function podium(rows, score, board) {
   const at = n => rows.find(r => r.rank === n);
-  const step = n => { const r = at(n); return r ? `<div class="pd pd${n}" data-rank="${n}">${avatar(r.name)}<b>${esc(r.name)}</b><span class="pd-score">${score(r)}</span><span class="pd-block"><span>${n}</span></span></div>` : `<div class="pd pd${n} empty"><span class="pd-block"><span>${n}</span></span></div>`; };
+  const step = n => { const r = at(n); return r ? `<div class="pd pd${n}" data-rank="${n}"><a class="pd-who" ${who(r)}>${avatar(r.name)}<b>${esc(r.name)}</b></a><span class="pd-score">${score(r)}</span><span class="pd-block"><span>${n}</span></span></div>` : `<div class="pd pd${n} empty"><span class="pd-block"><span>${n}</span></span></div>`; };
   return `<div class="podium" data-board="${esc(board)}" aria-label="Top three">${step(2)}${step(1)}${step(3)}</div>`;
 }
 const noRanks = (what = 'Nobody is ranked yet') => `<div class="rk-empty">${skull(44, '#12232b')}<b>${what}</b><span class="muted">Sign in and play: the best scores show up here.</span></div>`;
@@ -384,6 +386,43 @@ export function playPage(site, g) {
   return layout({ site, title: `Play ${g.title}`, desc: g.tagline, body, page: 'play' });
 }
 
+// ---------- a player's public page (/@username) ----------
+// only what other players may see; account.js adds "this is you" for the owner
+const monthYear = iso => new Date(iso).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+export function playerPage(site, all, pp) {
+  const kpi = (label, value) => `<div class="pf-kpi"><small>${label}</small><b>${value}</b></div>`;
+  const best = pp.places[0];
+  const places = !pp.shown
+    ? `<div class="pf-empty"><span class="pf-empty-ic">${ic('lock', 22)}</span><b>Rankings hidden</b><span>${esc(pp.name)} keeps their ranking places private.</span></div>`
+    : pp.places.length
+      ? `<ul class="pf-rlist pp-places">${pp.places.map(x => `<li><a href="/rankings/${x.slug}/?board=${esc(x.board)}">
+          <span class="rk-pos ${x.rank <= 3 ? 'm' + x.rank : ''}">#${x.rank}</span>
+          <span class="pp-game">${x.cover ? `<img src="${esc(x.cover)}" alt="" loading="lazy">` : ''}<span><b>${esc(x.game)}</b><small>${esc(x.title)}</small></span></span>
+          <span class="rk-score">${esc(x.shown)}</span></a></li>`).join('')}</ul>`
+      : `<div class="pf-empty"><span class="pf-empty-ic">${ic('trophy', 22)}</span><b>No ranking places yet</b><span>Their best scores show up here once they play.</span></div>`;
+  const main = `<div class="profile pp" data-pp="${esc(pp.username)}">
+    <section class="card pf-head">
+      <span class="pf-avatar pp-av" style="--h:${nameHue(pp.name)}" aria-hidden="true">${esc(([...pp.name.trim()][0] || '?').toUpperCase())}</span>
+      <div class="pf-who">
+        <h1>${esc(pp.name)}</h1>
+        <p class="pp-handle">@${esc(pp.username)}</p>
+        <p class="pf-meta"><span>Joined ${esc(monthYear(pp.joined))}</span>${pp.shown && pp.places.length ? `<span>On ${pp.places.length} ranking${pp.places.length === 1 ? '' : 's'}</span>` : ''}</p>
+      </div>
+      <div class="pp-own" data-pp-own hidden></div>
+    </section>
+    ${pp.shown && pp.places.length ? `<div class="pf-kpis pp-kpis">
+      ${kpi('Champions', pp.hub ? `#${pp.hub.rank}` : '—')}
+      ${kpi('Points', pp.hub ? pp.hub.points.toLocaleString('en-US') : '0')}
+      ${kpi('Best place', `#${best.rank}`)}
+    </div>` : ''}
+    <section class="card">
+      <div class="pf-sec-head"><h2>Ranking places</h2><a class="see-all" href="/rankings/">All rankings ›</a></div>
+      ${places}
+    </section>
+  </div>`;
+  return layout({ site, title: `${pp.name} (@${pp.username})`, desc: `${pp.name} on ${site.title}`, page: 'player', body: shell({ site, games: all, active: '', main }) });
+}
+
 // filled in by account.js for the signed-in player (nothing personal is in the HTML)
 export function profilePage(site, all = []) {
   const main = `<div class="profile" data-profile><section class="card"><p class="muted">Loading your profile…</p></section></div>`;
@@ -427,8 +466,8 @@ export function termsPage(site, all = []) {
     <p>Signing in is optional and uses “Sign in with Google”. We only receive your name, email address, profile picture and Google account ID, and use them only to run your account, as described in the <a href="/privacy/">Privacy Policy</a>. We never post anything on your behalf, and Google user data is never sold, used for advertising, or used to train or power AI. Signing in is optional. You're responsible for what happens with your account, so keep your Google account safe. You can delete your account at any time from <b>Your profile</b>; that erases its progress, as described in the <a href="/privacy/">Privacy</a> page.</p>
     <h2>Playing fair</h2>
     <p>Please don't cheat, edit your saves or scores, use bots or scripts, look for ways around the save rules, or try to break or overload the site. Progress that breaks a game's rules isn't saved, and players who cheat can be hidden from the rankings or have their account removed.</p>
-    <h2>Nicknames</h2>
-    <p>Your nickname is shown to other players on the rankings. Don't use a name that is offensive, impersonates someone, or contains personal details like an email address or phone number. Names like that can be reset without notice.</p>
+    <h2>Names and usernames</h2>
+    <p>Your username and the name you choose are shown to other players, on the rankings and your public page. You can change your username once a week. Don't use a name or username that is offensive, impersonates someone, or contains personal details like an email address or phone number. Names like that can be reset without notice.</p>
     <h2>The games and the site</h2>
     <p>The games, their art, music and code belong to their creator. You may play them here and share links to them, but not copy, resell or republish them elsewhere. Games can be updated, changed or taken down at any time, and rankings or progress may occasionally need to be corrected or reset.</p>
     <h2>No guarantees</h2>
@@ -463,7 +502,7 @@ export function privacyPage(site, all = []) {
     <ul>
       <li><b>Game progress</b> for each game (for example the day and money in a café game, or your best wave), and earlier saves you can restore.</li>
       <li><b>Ranking scores</b>: your best result in each game's rankings.</li>
-      <li>A <b>nickname</b>, if you choose one, and whether you want to appear on the rankings.</li>
+      <li>A <b>username</b> (your @handle, picked at random when you sign up; you can change it), a <b>name</b> to show if you choose one, and whether you want to appear on the rankings.</li>
       <li>If you are signed in: your <b>favourites</b> and <b>playtime</b>, so they follow you to other devices.</li>
     </ul>
     <h3>c. When you play as a guest</h3>
@@ -475,7 +514,7 @@ export function privacyPage(site, all = []) {
     <ul>
       <li>To sign you in and show you your own name, email and picture on your profile.</li>
       <li>To save, load and restore your game progress, on any device you sign in on.</li>
-      <li>To show the public rankings, under your nickname (or your first name and initial).</li>
+      <li>To show the public rankings and your public page (<code>/@username</code>), under your chosen name or your username.</li>
       <li>To check that saved progress follows each game's rules (to stop cheating), and to keep the site working and secure.</li>
     </ul>
     <p>We do <b>not</b> use your information for advertising, we do not sell it, we do not build profiles of you, and we do not use it for any automated decisions about you.</p>
@@ -485,7 +524,7 @@ export function privacyPage(site, all = []) {
 
     <h2>5. Who can see it and who we share it with</h2>
     <ul>
-      <li><b>Other players</b> see only your nickname (or first name and initial) and your ranking scores, and only if you're on the rankings. <b>Your email address is never shown to other players.</b></li>
+      <li><b>Other players</b> see only your username, the name you chose (if any) and the month you joined, on the rankings and your public page; and your ranking places and scores, only if you're on the rankings. <b>Your email address, Google name and picture, game progress and playtime are never shown to other players.</b></li>
       <li><b>The site's administrator</b> can see account details (name, email, progress) to run the site and to remove cheating or abuse.</li>
       <li><b>Cloudflare</b> hosts the website, its database and its file storage, and processes data on our behalf only to provide that service.</li>
       <li><b>Google</b> provides the sign-in.</li>
@@ -511,7 +550,7 @@ export function privacyPage(site, all = []) {
     <h2>8. Your choices and rights</h2>
     <ul>
       <li><b>Delete your account</b> at any time: sign in, open <b>Your profile</b> and choose <b>Delete my account</b>.</li>
-      <li><b>Change your nickname</b> or <b>hide yourself from the rankings</b> on your profile.</li>
+      <li><b>Change your name or username</b> (the username once a week) or <b>hide yourself from the rankings</b> on your profile.</li>
       <li><b>Remove ${esc(site.title)}'s access to your Google account</b> at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</li>
       <li>As a guest, clear this site's cookies in your browser; the progress can then no longer be reached and is deleted later.</li>
       <li>To ask for a copy of your data, a correction, or deletion, contact us (section 11).</li>

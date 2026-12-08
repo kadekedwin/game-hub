@@ -100,9 +100,9 @@ export async function renderDashboard(el, api, state) {
 export async function renderPlayers(el, api) {
   if (!el.innerHTML) el.innerHTML = '<div class="card"><p class="muted">Loading players…</p></div>';
   const players = await api('GET', '/players');
-  const row = p => `<tr data-q="${esc(`${p.name || ''} ${p.email || ''}`.toLowerCase())}" data-player="${esc(p.id)}" tabindex="0" title="Open ${esc(p.name || p.email || 'this player')}'s report">
+  const row = p => `<tr data-q="${esc(`${p.name || ''} ${p.email || ''} ${p.username || ''}`.toLowerCase())}" data-player="${esc(p.id)}" tabindex="0" title="Open ${esc(p.name || p.email || 'this player')}'s report">
       <td><span class="pl">${p.picture ? `<img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : `<span>${esc((p.name || p.email || '?')[0].toUpperCase())}</span>`}<b>${esc(p.name || '—')}</b></span></td>
-      <td class="muted">${esc(p.email || '')}</td>
+      <td class="muted">${esc(p.email || '')}${p.username ? `<br><small>@${esc(p.username)}</small>` : ''}</td>
       <td>${esc(dayLabel(p.created_at.slice(0, 10)))}</td>
       <td>${esc(ago(p.last_login))}</td>
       <td>${p.games ? `${num(p.games)} game${p.games === 1 ? '' : 's'}` : '<span class="muted">—</span>'}${p.last_sync ? `<small class="muted"> · ${esc(ago(p.last_sync))}</small>` : ''}</td>
@@ -146,13 +146,14 @@ export async function renderPlayers(el, api) {
           : '<p class="note">No games played yet.</p>'}
         <h3 class="pr-h">Rankings</h3>
         <div class="pr-rank">
-          <p>Shown as <b>${esc(p.displayName)}</b>${p.nickname ? ' (a name they picked)' : ''} · ${p.rankBanned ? '<span class="pill warn">Hidden by you</span>' : p.ranked ? '<span class="pill published">On the rankings</span>' : '<span class="pill">Turned off by the player</span>'}</p>
+          <p>Shown as <b>${esc(p.displayName)}</b>${p.nickname ? ' (a name they picked)' : ''} · <a href="/@${esc(p.username)}" target="_blank" rel="noopener">@${esc(p.username)} ↗</a> · ${p.rankBanned ? '<span class="pill warn">Hidden by you</span>' : p.ranked ? '<span class="pill published">On the rankings</span>' : '<span class="pill">Turned off by the player</span>'}</p>
           ${r.ranks.length ? `<p class="note">${r.hubRank ? `Hub #${r.hubRank.rank} (${r.hubRank.points} pts) · ` : ''}${r.ranks.map(x => `${esc(x.title)} in ${esc(r.games.find(g => g.slug === x.slug)?.title || x.slug)}: #${x.rank}, ${esc(x.shown)}`).join(' · ')}</p>` : '<p class="note">No scores yet.</p>'}
           <div class="pr-acts">
             <button class="btn small ${p.rankBanned ? 'green' : 'soft2'}" type="button" data-rk="${p.rankBanned ? 'show' : 'hide'}">${p.rankBanned ? 'Show on rankings again' : 'Hide from rankings'}</button>
             ${p.nickname ? '<button class="btn small soft2" type="button" data-rk="name">Reset their name</button>' : ''}
+            <button class="btn small soft2" type="button" data-rk="username" title="Gives them a new random username, which they can change at once">New random username</button>
           </div>
-          <p class="note">Hide a cheater or reset an offensive name. Their progress isn't touched.</p>
+          <p class="note">Hide a cheater, or reset an offensive name or username. Their progress isn't touched.</p>
         </div>
         ${r.backups.length ? `<h3 class="pr-h">Save backups</h3><ul class="feed">${r.backups.slice(0, 10).map(b => `<li><span class="fd">🗂</span><span>${esc(b.title)} · ${esc(b.summary || 'saved progress')}</span><small>${esc(ago(b.saved_at))}</small></li>`).join('')}</ul>` : ''}
       </div>
@@ -163,7 +164,7 @@ export async function renderPlayers(el, api) {
       const b = e.target.closest('[data-rk]');
       if (!b) return;
       b.disabled = true;
-      const body = b.dataset.rk === 'name' ? { resetName: true } : { rankBanned: b.dataset.rk === 'hide' };
+      const body = b.dataset.rk === 'name' ? { resetName: true } : b.dataset.rk === 'username' ? { resetUsername: true } : { rankBanned: b.dataset.rk === 'hide' };
       open(id, await api('POST', `/players/${encodeURIComponent(id)}`, body));
     });
     d.showModal();

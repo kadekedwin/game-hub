@@ -210,9 +210,10 @@
       el.innerHTML = `<button class="avatar" type="button" aria-haspopup="menu" aria-expanded="false" title="${esc(me.name || me.email || 'Your account')}">
           ${me.picture ? `<img src="${esc(me.picture)}" alt="" referrerpolicy="no-referrer">` : `<span>${initial}</span>`}</button>
         <div class="acct-menu" role="menu" hidden>
-          <div class="am-who"><b>${esc(me.displayName || me.name || 'Signed in')}</b><small>${esc(me.email || '')}</small></div>
+          <div class="am-who"><b>${esc(me.displayName || me.name || 'Signed in')}</b><small>@${esc(me.username || '')} · ${esc(me.email || '')}</small></div>
           <a href="/profile/" role="menuitem">Your profile</a>
-          <button type="button" role="menuitem" data-acct="nick">Change nickname</button>
+          <a href="/@${esc(me.username || '')}" role="menuitem">Your public page</a>
+          <button type="button" role="menuitem" data-acct="nick">Edit name & username</button>
           <button type="button" role="menuitem" data-acct="signout">Sign out</button>
         </div>`;
     }
@@ -222,7 +223,7 @@
     for (const m of document.querySelectorAll('.acct-menu')) if (!m.parentElement.contains(e.target) || (av && m.parentElement !== av.parentElement)) { m.hidden = true; m.parentElement.querySelector('.avatar')?.setAttribute('aria-expanded', 'false'); }
     if (av) { const m = av.parentElement.querySelector('.acct-menu'); m.hidden = !m.hidden; av.setAttribute('aria-expanded', String(!m.hidden)); return; }
     const act = e.target.closest('[data-acct]')?.dataset.acct;
-    if (act === 'nick') return changeNickname();
+    if (act === 'nick') return editProfile();
     if (act === 'signout') {
       if (!await confirmBox('Sign out?', 'Your progress stays in your account: sign in again to continue it. Signed out, this browser plays as a new guest.', 'Sign out')) return;
       await pushChanges();
@@ -285,44 +286,90 @@
     return { n: [...slug].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7) % 8, mono: (words.length > 1 ? first(words[0]) + first(words[1]) : first(words[0] || '?')).toUpperCase() };
   };
 
-  // ---------- the nickname: shown on the hub instead of the Google name ----------
-  // (only the player sees their own email; other players only ever see this name)
-  function changeNickname() {
+  // ---------- name + @username: what other players see (never the email) ----------
+  // The name is optional (empty: the @username shows). The username can be
+  // changed the first time at once (e.g. right after signing up), then once a week.
+  const shortDate = iso => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+  function editProfile({ welcome = false } = {}) {
     if (!me) return;
+    const locked = me.usernameNext;
     const d = dialog('narrow');
     d.innerHTML = `<form method="dialog" class="hd-body">
-        <h2>Change nickname</h2>
-        <p class="muted">Other players see this name, on the rankings and everywhere else. Never your email.</p>
-        <div class="pf-preview"><span class="rk-av" data-pav style="--h:${nameHue(me.displayName)}">${esc(([...me.displayName][0] || '?').toUpperCase())}</span><b data-pname>${esc(me.displayName)}</b></div>
-        <label class="hd-typed">Nickname<input name="nickname" value="${esc(me.nickname || '')}" placeholder="${esc(me.defaultName)}" maxlength="20" autocomplete="off" spellcheck="false"></label>
-        <p class="fine">2 to 20 letters or numbers; spaces, dots, dashes and underscores are fine. Leave it empty to use “${esc(me.defaultName)}” (your first name and initial).</p>
+        <h2>${welcome ? 'Welcome! Meet your username' : 'Name and username'}</h2>
+        <p class="muted">${welcome ? 'We picked a random username for you. Keep it, or choose your own now: after that you can change it once a week.' : 'Other players see these on the rankings and on your public page. Never your email.'}</p>
+        <div class="pf-preview"><span class="rk-av" data-pav></span><span class="rk-name"><b data-pname></b><small data-phandle></small></span></div>
+        <label class="hd-typed"><span>Username</span>
+          <span class="hd-at"><span>@</span><input name="username" value="${esc(me.username || '')}" maxlength="24" autocomplete="off" spellcheck="false" autocapitalize="off" ${locked ? 'disabled' : ''}></span>
+          <span class="hd-hint" data-uhint>${locked ? `You can change it again on ${esc(shortDate(locked))}.` : '3 to 24 letters, numbers, dots or underscores. Changeable once a week.'}</span>
+        </label>
+        <label class="hd-typed"><span>Name <span class="hd-opt">(optional)</span></span>
+          <input name="nickname" value="${esc(me.nickname || '')}" placeholder="${esc(me.username || '')}" maxlength="20" autocomplete="off" spellcheck="false">
+          <span class="hd-hint">Leave it empty to show your username.</span>
+        </label>
         <p class="hd-err" data-err hidden></p>
-        <div class="hd-btns"><button class="btn soft" value="no" type="button" data-no>Cancel</button><button class="btn green" type="submit">Save</button></div>
+        <div class="hd-btns"><button class="btn soft" type="button" data-no>${welcome ? 'Keep it' : 'Cancel'}</button><button class="btn green" type="submit">Save</button></div>
       </form>`;
-    const f = d.querySelector('form'), inp = f.nickname;
-    inp.oninput = () => {
-      const n = inp.value.trim() || me.defaultName;
+    const f = d.querySelector('form'), uin = f.username, nin = f.nickname, hint = d.querySelector('[data-uhint]'), errEl = d.querySelector('[data-err]');
+    const wanted = () => uin.value.trim().replace(/^@+/, '').toLowerCase();
+    let okName = true, t;
+    const preview = () => {
+      const u = wanted() || me.username, n = nin.value.trim() || u;
       d.querySelector('[data-pname]').textContent = n;
+      d.querySelector('[data-phandle]').textContent = '@' + u;
       const av = d.querySelector('[data-pav]');
       av.textContent = ([...n][0] || '?').toUpperCase();
       av.style.setProperty('--h', nameHue(n));
-      d.querySelector('[data-err]').hidden = true;
+      errEl.hidden = true;
     };
+    uin.oninput = () => {
+      preview();
+      clearTimeout(t);
+      const u = wanted();
+      if (u === me.username) { okName = true; hint.className = 'hd-hint'; hint.textContent = 'This is your username now.'; return; }
+      okName = false; hint.className = 'hd-hint'; hint.textContent = 'Checking…';
+      t = setTimeout(async () => {
+        const r = await api('GET', '/username?u=' + encodeURIComponent(u));
+        if (wanted() !== u) return;
+        okName = !!r.body.ok;
+        hint.className = 'hd-hint ' + (okName ? 'ok' : 'bad');
+        hint.textContent = okName ? `✓ @${r.body.username} is free` : (r.body.error || "That username can't be used.");
+      }, 350);
+    };
+    nin.oninput = preview;
+    preview();
     d.querySelector('[data-no]').onclick = () => d.close();
     f.onsubmit = async e => {
       e.preventDefault();
-      const res = await api('PUT', '/profile', { nickname: inp.value });
-      if (res.status !== 200) { const er = d.querySelector('[data-err]'); er.textContent = res.body.error || "That didn't work. Please try again."; er.hidden = false; return; }
+      const body = { nickname: nin.value };
+      if (!locked && wanted() !== me.username) {
+        if (!okName) { errEl.textContent = hint.classList.contains('bad') ? hint.textContent : 'Wait a moment: checking that username…'; errEl.hidden = false; return; }
+        body.username = wanted();
+      }
+      const was = me.username;
+      const res = await api('PUT', '/profile', body);
+      if (res.status !== 200) { errEl.textContent = res.body.error || "That didn't work. Please try again."; errEl.hidden = false; return; }
       me = res.body.player || me;
       d.close();
+      // on your old public page: go to the new address
+      const pp = document.querySelector('[data-pp]');
+      if (pp && pp.dataset.pp === was && me.username !== was) { location.href = '/@' + me.username; return; }
+      if (pp && pp.dataset.pp === me.username) { location.reload(); return; }
       render(true);
-      toast(`You're now “${me.displayName}”`);
+      toast(body.username ? `You're now @${me.username}` : `Saved: you show as “${me.displayName}”`);
       const profile = document.querySelector('[data-profile]');
       if (profile) renderProfile(profile, true);
     };
     d.addEventListener('close', () => d.remove());
     d.showModal();
-    inp.focus(); inp.select();
+    (locked ? nin : uin).focus();
+  }
+
+  // your own public page: say so, with a way to edit it
+  function ownPage() {
+    const pp = document.querySelector('[data-pp]'), own = document.querySelector('[data-pp-own]');
+    if (!pp || !own || !me || pp.dataset.pp !== me.username) return;
+    own.innerHTML = `<span class="pill">This is you</span><button class="btn soft small" type="button" data-acct="nick">Edit name & username</button><a class="btn soft small" href="/profile/">Your profile</a>`;
+    own.hidden = false;
   }
 
   // ---------- the profile page (/profile/) ----------
@@ -346,7 +393,8 @@
       <section class="card pf-head">
         <span class="pf-avatar">${p.picture ? `<img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : initial}</span>
         <div class="pf-who">
-          <div class="pf-name"><h1>${esc(p.displayName)}</h1><button class="pf-edit" type="button" data-acct="nick" title="Change nickname" aria-label="Change nickname">✎</button></div>
+          <div class="pf-name"><h1>${esc(p.displayName)}</h1><button class="pf-edit" type="button" data-acct="nick" title="Edit name and username" aria-label="Edit name and username">✎</button></div>
+          <p class="pf-handle">@${esc(p.username)} <a href="/@${esc(p.username)}">View your public page ›</a></p>
           <p class="muted">${esc([p.name, p.email].filter(Boolean).join(' · '))} <span class="pf-private">only you see this</span></p>
           <p class="pf-meta"><span>Member since ${esc(longDate(p.created_at))}</span><span>Signed in on ${r.devices} device${r.devices === 1 ? '' : 's'}</span>${r.lastSync ? `<span>Last synced ${esc(ago(r.lastSync))}</span>` : ''}</p>
         </div>
@@ -401,7 +449,7 @@
               <b data-pname>${esc(p.displayName)}</b>
               <span class="pill" data-poff ${p.ranked ? 'hidden' : ''}>Hidden</span>
             </div>
-            <p class="fine">Your nickname, never your email. <button class="linkbtn" type="button" data-acct="nick">Change nickname</button></p>
+            <p class="fine">Your name and @${esc(p.username)}, never your email. <button class="linkbtn" type="button" data-acct="nick">Edit</button></p>
             <label class="switch"><input type="checkbox" name="ranked" role="switch" ${p.ranked ? 'checked' : ''}><span class="sw" aria-hidden="true"></span><span>Show me on the rankings</span></label>
           </form>
         </div>
@@ -439,8 +487,9 @@
   async function start() {
     const q = new URLSearchParams(location.search), result = q.get('signin');
     const guestIds = (q.get('guest') || '').split(',').map(Number).filter(n => n > 0);
+    const isNew = q.get('new') === '1';
     if (result) {
-      q.delete('signin'); q.delete('guest');
+      q.delete('signin'); q.delete('guest'); q.delete('new');
       history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
     }
     let r;
@@ -449,14 +498,16 @@
     render(r.body.signInReady);
     fillRanks(r.body.signInReady);
     setTimeout(() => sessionStorage.removeItem('hub.reloaded'), 4000);
-    if (result === 'ok' && me) toast(`Signed in as ${me.name || me.email}. Your progress is now saved to your account.`);
+    if (result === 'ok' && me && !isNew) toast(`Signed in as ${me.displayName}. Your progress is now saved to your account.`);
     else if (result === 'cancelled') toast('Sign-in cancelled. You can keep playing as a guest.');
     else if (result) toast("Sign-in didn't work. Please try again.");
     const profile = document.querySelector('[data-profile]');
     if (!me) { if (profile) renderProfile(profile, r.body.signInReady); return; }
     await syncAll();
     if (profile) renderProfile(profile, r.body.signInReady);
-    if (result === 'ok' && guestIds.length) guestPick(guestIds);
+    ownPage();
+    if (result === 'ok' && guestIds.length) await guestPick(guestIds);
+    if (result === 'ok' && isNew) editProfile({ welcome: true });
     // keep it in sync while signed in
     setInterval(() => pushChanges(), 8000);
     addEventListener('storage', () => { clearTimeout(start._t); start._t = setTimeout(() => pushChanges(), 1500); }); // another tab changed favourites

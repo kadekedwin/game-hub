@@ -3,6 +3,7 @@
 //   a game's files go up as build N (one file per request, so big games work
 //   on Workers' small per-request limits), then build N is published,
 //   and any older build can be published again (rollback).
+import { resetUsername } from './usernames.mjs';
 import * as Auth from './auth.mjs';
 import { playerReport, saveRulesStatus } from './players.mjs';
 import { listGenres, knownGenres, addGenre, changeGenre, cleanGenre } from './genres.mjs';
@@ -66,11 +67,12 @@ export async function handleApi(req, env, parts) {
       const input = await body(req);
       if ('rankBanned' in input) await env.DB.prepare('UPDATE players SET rank_banned = ? WHERE id = ? AND guest = 0').bind(input.rankBanned ? 1 : 0, parts[2]).run();
       if (input.resetName) await env.DB.prepare('UPDATE players SET nickname = NULL WHERE id = ? AND guest = 0').bind(parts[2]).run();
+      if (input.resetUsername) await resetUsername(env, parts[2]);
       const r = await playerReport(env, parts[2]);
       return r ? json(r) : err('No such player.', 404);
     }
     if (parts[1] === 'players' && m === 'GET') {
-      const { results } = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.picture, p.created_at, p.last_login,
+      const { results } = await env.DB.prepare(`SELECT p.id, p.name, p.email, p.picture, p.username, p.created_at, p.last_login,
           (SELECT count(*) FROM saves s WHERE s.player_id = p.id AND s.scope != 'hub') AS games,
           (SELECT max(updated_at) FROM saves s WHERE s.player_id = p.id) AS last_sync
         FROM players p WHERE p.guest = 0 ORDER BY p.created_at DESC LIMIT 1000`).all();

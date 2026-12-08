@@ -18,6 +18,9 @@ import { getGame } from './data.mjs';
 import { loggedIn } from './auth.mjs';
 import { checkSave, summaryOf, loadRules } from './rules.mjs';
 import { scoreStatements, moveScores, playerRanks, hubRanking, displayName, cleanNickname } from './rankings.mjs';
+import { assignUsername, changeUsername, checkUsername, nextChange } from './usernames.mjs';
+import { loadGames } from './data.mjs';
+import { isListed } from '../src/shared.mjs';
 
 const SESSION_COOKIE = 'hub_player';
 const OAUTH_COOKIE = 'hub_oauth';
@@ -50,14 +53,17 @@ export async function currentPlayer(req, env) {
   const token = cookieOf(req, SESSION_COOKIE);
   if (!token || !/^[A-Za-z0-9_-]{30,}$/.test(token)) return null;
   const hash = await sha256(token);
-  const row = await env.DB.prepare(`SELECT p.id, p.email, p.name, p.picture, p.nickname, p.guest, p.first_seen, p.created_at, p.ranked, p.rank_banned, s.expires_at FROM player_sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`)
+  const row = await env.DB.prepare(`SELECT p.id, p.email, p.name, p.picture, p.nickname, p.username, p.username_changed_at, p.guest, p.first_seen, p.created_at, p.ranked, p.rank_banned, s.expires_at FROM player_sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?`)
     .bind(hash).first();
   if (!row || row.expires_at < Date.now()) return null;
-  return { id: row.id, email: row.email, name: row.name, picture: row.picture, nickname: row.nickname, guest: !!row.guest, startedAt: row.first_seen || row.created_at, shown: !row.guest && !!row.ranked && !row.rank_banned, banned: !!row.rank_banned, token, hash, expires: row.expires_at };
+  // an account from before usernames: it gets one now
+  if (!row.guest && !row.username) row.username = await assignUsername(env, row.id);
+  return { id: row.id, email: row.email, name: row.name, picture: row.picture, nickname: row.nickname, username: row.username, usernameChangedAt: row.username_changed_at, guest: !!row.guest, startedAt: row.first_seen || row.created_at, shown: !row.guest && !!row.ranked && !row.rank_banned, banned: !!row.rank_banned, token, hash, expires: row.expires_at };
 }
 // what the pages may know: only accounts (a guest shows "Sign in")
 // for this player's own pages only (their email never goes on a page others see)
 const publicPlayer = p => (p && !p.guest ? { id: p.id, email: p.email, name: p.name, picture: p.picture, nickname: p.nickname || '',
+  username: p.username, usernameNext: nextChange(p.usernameChangedAt),
   displayName: displayName(p), defaultName: displayName({ ...p, nickname: null }) } : null);
 const cookie = (req, token, seconds) => `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${secure(req)}`;
 // renew a session once half of it has passed, so active players stay signed in
@@ -136,7 +142,7 @@ export async function handleAuth(req, env, parts) {
     const was = await currentPlayer(req, env);
     const guest = was?.guest ? was : null;
     const row = await env.DB.prepare('SELECT id FROM players WHERE google_sub = ?').bind(claims.sub).first();
-    let id, kept = [];
+    let id, kept = [], fresh = false;
     if (row) {
       // an existing account: bring this browser's guest progress into it
       id = row.id;
@@ -147,17 +153,20 @@ export async function handleAuth(req, env, parts) {
       id = guest.id;
       await env.DB.prepare('UPDATE players SET google_sub = ?, guest = 0, email = ?, name = ?, picture = ?, created_at = ?, last_login = ? WHERE id = ?')
         .bind(claims.sub, claims.email || null, name, claims.picture || null, now(), now(), id).run();
+      fresh = true;
     } else {
       id = random(16);
       await env.DB.prepare('INSERT INTO players (id, google_sub, email, name, picture, first_seen, created_at, last_login) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
         .bind(id, claims.sub, claims.email || null, name, claims.picture || null, now(), now(), now()).run();
+      fresh = true;
     }
+    if (fresh) await assignUsername(env, id);
     // a fresh session (the guest one is gone)
     if (was) await env.DB.prepare('DELETE FROM player_sessions WHERE token_hash = ?').bind(was.hash).run();
     const token = random(32);
     await env.DB.prepare('INSERT INTO player_sessions (token_hash, player_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
       .bind(await sha256(token), id, now(), Date.now() + SESSION_S * 1000).run();
-    const q = `signin=ok${kept.length ? '&guest=' + kept.join(',') : ''}`;
+    const q = `signin=ok${fresh ? '&new=1' : ''}${kept.length ? '&guest=' + kept.join(',') : ''}`;
     return redirect(`${back}${back.includes('?') ? '&' : '?'}${q}`, [cookie(req, token, SESSION_S), clear]);
   }
   return new Response('Not found', { status: 404 });
@@ -272,14 +281,21 @@ export async function handlePlayerApi(req, env, parts) {
     // the name on rankings, and whether to appear at all
     if (what === 'profile' && m === 'PUT') {
       const body = await req.json().catch(() => ({}));
-      if ('nickname' in body) {
-        const nick = cleanNickname(body.nickname);
-        if (nick === null) return err('Pick a nickname of 2 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).');
-        await env.DB.prepare('UPDATE players SET nickname = ? WHERE id = ?').bind(nick || null, player.id).run();
+      const nick = 'nickname' in body ? cleanNickname(body.nickname) : undefined;
+      if (nick === null) return err('Pick a name of 2 to 20 letters or numbers (spaces, dots, dashes and underscores are fine too).');
+      if ('username' in body) {
+        const r = await changeUsername(env, player.id, body.username);
+        if (r.error) return err(r.error);
       }
+      if (nick !== undefined) await env.DB.prepare('UPDATE players SET nickname = ? WHERE id = ?').bind(nick || null, player.id).run();
       if ('ranked' in body) await env.DB.prepare('UPDATE players SET ranked = ? WHERE id = ?').bind(body.ranked === false ? 0 : 1, player.id).run();
       const me = await currentPlayer(req, env);
       return json({ ok: true, player: publicPlayer(me) });
+    }
+    // is this username free? (while typing)
+    if (what === 'username' && m === 'GET') {
+      const r = await checkUsername(env, player.id, new URL(req.url).searchParams.get('u'));
+      return json(r.error ? { ok: false, error: r.error } : { ok: true, username: r.value });
     }
     // the profile page: everything about this account
     if (what === 'report' && m === 'GET') return json(await playerReport(env, player.id));
@@ -344,7 +360,7 @@ export async function handlePlayerApi(req, env, parts) {
 export async function playerReport(env, id) {
   const q = (sql, ...b) => env.DB.prepare(sql).bind(...b);
   const [players, sessions, saves, backups, games] = (await env.DB.batch([
-    q('SELECT id, name, email, picture, created_at, last_login, nickname, ranked, rank_banned FROM players WHERE id = ?', id),
+    q('SELECT id, name, email, picture, created_at, last_login, nickname, username, username_changed_at, ranked, rank_banned FROM players WHERE id = ?', id),
     q('SELECT count(*) AS n FROM player_sessions WHERE player_id = ? AND expires_at > ?', id, Date.now()),
     q('SELECT scope, data, summary, rev, updated_at FROM saves WHERE player_id = ?', id),
     q('SELECT id, scope, summary, saved_at, reason FROM save_backups WHERE player_id = ? ORDER BY id DESC LIMIT 50', id),
@@ -374,6 +390,8 @@ export async function playerReport(env, id) {
     for (const r of await playerRanks(env, g, id)) ranks.push({ slug, title: info[slug].title, ...r });
   }
   const hubRow = ranks.length ? (await hubRanking(env)).rows.find(x => x.pid === id) : null;
+  if (!player.username) player.username = await assignUsername(env, id);
+  player.usernameNext = nextChange(player.username_changed_at); delete player.username_changed_at;
   player.displayName = displayName(player);
   player.defaultName = displayName({ ...player, nickname: null });
   player.ranked = !!player.ranked; player.rankBanned = !!player.rank_banned; delete player.rank_banned;
@@ -390,4 +408,25 @@ export async function playerReport(env, id) {
     backups: backups.map(b => ({ ...b, title: info[b.scope]?.title || (b.scope === 'hub' ? 'Favourites & playtime' : b.scope) })),
     lastSync: saves.reduce((m, x) => (x.updated_at > m ? x.updated_at : m), ''),
   };
+}
+
+// A player's public page (/@username): only what other players may see. The
+// name and @username, the month they joined, and their ranking places, if
+// they're on the rankings. Never their email, Google name or picture, progress
+// or playtime (those are on their own profile and in the admin only).
+export async function publicProfile(env, username) {
+  const p = await env.DB.prepare('SELECT id, name, nickname, username, created_at, ranked, rank_banned FROM players WHERE username = ? AND guest = 0')
+    .bind(String(username).toLowerCase()).first();
+  if (!p) return null;
+  const out = { id: p.id, username: p.username, name: displayName(p), joined: p.created_at, shown: !!p.ranked && !p.rank_banned, places: [], hub: null };
+  if (!out.shown) return out;
+  for (const g of (await loadGames(env)).filter(g => isListed(g) && g.hasBuild && !g.external)) {
+    for (const r of await playerRanks(env, g, p.id)) out.places.push({ slug: g.slug, game: g.title, cover: g.cover ? `/media/${g.slug}/${encodeURIComponent(g.cover)}?v=${g.version}` : null, ...r });
+  }
+  if (out.places.length) {
+    const h = (await hubRanking(env)).rows.find(x => x.pid === p.id);
+    if (h) out.hub = { rank: h.rank, points: h.points };
+  }
+  out.places.sort((a, b) => a.rank - b.rank);
+  return out;
 }
