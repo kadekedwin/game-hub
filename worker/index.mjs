@@ -5,7 +5,7 @@
 //
 // Addresses are exactly the same as the old static site, so favourites,
 // playtime and old in-browser saves (games bring them to the server once) carry over.
-import { homePage, genrePage, listPage, gamePage, playPage, notFoundPage, privacyPage, termsPage, aboutPage, profilePage, playerPage, rankingsPage, gameRankingPage } from '../src/render.mjs';
+import { homePage, genrePage, listPage, gamePage, playPage, notFoundPage, aboutPage, profilePage, playerPage, rankingsPage, gameRankingPage } from '../src/render.mjs';
 import { isListed, validSlug, slugify, MIME, extOf } from '../src/shared.mjs';
 import { loadSite, loadGames } from './data.mjs';
 import { handleApi } from './api.mjs';
@@ -82,13 +82,9 @@ async function route(req, env, ctx) {
     view('about');
     return html(aboutPage(site, listed));
   }
-  if (parts[0] === 'terms' && parts.length === 1) {
-    view('terms');
-    return html(termsPage(site, listed));
-  }
-  if (parts[0] === 'privacy' && parts.length === 1) {
-    view('privacy');
-    return html(privacyPage(site, listed));
+  // the privacy policy, terms and account deletion live on the main site now
+  if (['privacy', 'terms', 'delete-account'].includes(parts[0]) && parts.length === 1) {
+    return Response.redirect(`https://pixelskull.my.id/${parts[0]}/`, 301);
   }
   // rankings: the hub's, and each game's
   // a player's public page: /@username
