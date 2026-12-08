@@ -207,13 +207,11 @@
         continue;
       }
       const initial = esc(([...(me.displayName || me.name || '?').trim()][0] || '?').toUpperCase());
-      el.innerHTML = `<button class="avatar" type="button" aria-haspopup="menu" aria-expanded="false" title="${esc(me.name || me.email || 'Your account')}">
+      el.innerHTML = `<button class="avatar" type="button" aria-haspopup="menu" aria-expanded="false" title="${esc(me.displayName || 'Your account')}">
           ${me.picture ? `<img src="${esc(me.picture)}" alt="" referrerpolicy="no-referrer">` : `<span>${initial}</span>`}</button>
         <div class="acct-menu" role="menu" hidden>
-          <div class="am-who"><b>${esc(me.displayName || me.name || 'Signed in')}</b><small>@${esc(me.username || '')} · ${esc(me.email || '')}</small></div>
+          <div class="am-who"><b>${esc(me.displayName || 'Signed in')}</b>${me.nickname ? `<small>@${esc(me.username)}</small>` : ''}</div>
           <a href="/profile/" role="menuitem">Your profile</a>
-          <a href="/@${esc(me.username || '')}" role="menuitem">Your public page</a>
-          <button type="button" role="menuitem" data-acct="nick">Edit name & username</button>
           <button type="button" role="menuitem" data-acct="signout">Sign out</button>
         </div>`;
     }
@@ -368,7 +366,7 @@
   function ownPage() {
     const pp = document.querySelector('[data-pp]'), own = document.querySelector('[data-pp-own]');
     if (!pp || !own || !me || pp.dataset.pp !== me.username) return;
-    own.innerHTML = `<span class="pill">This is you</span><button class="btn soft small" type="button" data-acct="nick">Edit name & username</button><a class="btn soft small" href="/profile/">Your profile</a>`;
+    own.innerHTML = `<span class="pill">This is you</span><button class="btn soft small" type="button" data-acct="nick">Edit profile</button>`;
     own.hidden = false;
   }
 
@@ -393,11 +391,11 @@
       <section class="card pf-head">
         <span class="pf-avatar">${p.picture ? `<img src="${esc(p.picture)}" alt="" referrerpolicy="no-referrer">` : initial}</span>
         <div class="pf-who">
-          <div class="pf-name"><h1>${esc(p.displayName)}</h1><button class="pf-edit" type="button" data-acct="nick" title="Edit name and username" aria-label="Edit name and username">✎</button></div>
-          <p class="pf-handle">@${esc(p.username)} <a href="/@${esc(p.username)}">View your public page ›</a></p>
-          <p class="muted">${esc([p.name, p.email].filter(Boolean).join(' · '))} <span class="pf-private">only you see this</span></p>
+          <h1>${esc(p.displayName)}</h1>
+          ${p.nickname ? `<p class="pf-handle">@${esc(p.username)}</p>` : ''}
           <p class="pf-meta"><span>Member since ${esc(longDate(p.created_at))}</span><span>Signed in on ${r.devices} device${r.devices === 1 ? '' : 's'}</span>${r.lastSync ? `<span>Last synced ${esc(ago(r.lastSync))}</span>` : ''}</p>
         </div>
+        <div class="pf-actions"><a class="btn soft small" href="/@${esc(p.username)}">Public page</a><button class="btn soft small" type="button" data-acct="nick">Edit profile</button></div>
       </section>
 
       <div class="pf-kpis">

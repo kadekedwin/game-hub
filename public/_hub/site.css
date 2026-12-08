@@ -781,3 +781,5 @@ body.genres-open .genre-pop { display: flex; }
 .hd-hint { font-size: 12.5px; font-weight: 700; color: var(--muted); min-height: 1.3em; }
 .hd-hint.ok { color: #57d18b; } .hd-hint.bad { color: #ff7a8a; }
 .hd-opt { color: var(--muted); font-weight: 700; }
+.pf-actions { display: flex; gap: 8px; align-self: flex-start; margin-left: auto; }
+@media (max-width: 640px) { .pf-actions { margin-left: 0; width: 100%; } .pf-actions .btn { flex: 1; justify-content: center; } }
