@@ -399,7 +399,7 @@ export function aboutPage(site, all = []) {
   const listed = all.filter(isListed);
   const main = `<section class="card prose legal">
     <h1>About ${esc(site.title)}</h1>
-    <p class="lead">${esc(site.title)} is a free website for playing small browser games${site.author ? ` made by ${esc(site.author)}` : ''}.</p>
+    <p class="lead">${esc(site.title)} is a free website for playing small browser games${site.author && !site.title.includes(site.author) ? ` made by ${esc(site.author)}` : ''}.</p>
     <h2>What you can do</h2>
     <ul>
       <li>Play every game for free, right in your browser: no download, no payment and no account needed.${listed.length ? ` Games include ${listed.slice(0, 3).map(g => esc(g.title)).join(', ')}.` : ''}</li>
