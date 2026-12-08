@@ -3,11 +3,13 @@
 // Cloudflare deploys this on every push to main (npx wrangler deploy);
 // on this computer: npm run dev
 {
-  "name": "game-hub",
+  "name": "pixelskull-play",
   // the Cloudflare account it lives in (moved to Edwin Developer, 2026-12-08)
   "account_id": "6f4b9e6d4ba730f9d49e383a950ed08e",
   "main": "worker/index.mjs",
   "compatibility_date": "2026-12-01",
+  // the play site's address (attached by Cloudflare on deploy)
+  "routes": [{ "pattern": "play.pixelskull.my.id", "custom_domain": true }],
   // the hub's own styles/script/logo, served as-is at /_hub/…; every other
   // address goes to the Worker
   "assets": { "directory": "./public", "binding": "ASSETS" },
