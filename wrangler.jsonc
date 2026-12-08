@@ -4,6 +4,8 @@
 // on this computer: npm run dev
 {
   "name": "game-hub",
+  // the Cloudflare account it lives in (moved to Edwin Developer, 2026-12-08)
+  "account_id": "6f4b9e6d4ba730f9d49e383a950ed08e",
   "main": "worker/index.mjs",
   "compatibility_date": "2026-12-01",
   // the hub's own styles/script/logo, served as-is at /_hub/…; every other
@@ -11,7 +13,7 @@
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "d1_databases": [
     // the live database (game-hub, in Cloudflare D1)
-    { "binding": "DB", "database_name": "game-hub", "database_id": "d3e2ff4a-b507-48a9-a0e3-6422f2b61165", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "game-hub", "database_id": "c9cd3889-3413-47e0-9c48-22c1c67b4260", "migrations_dir": "migrations" }
   ],
   // Google sign-in for players. The client ID is public; the secret is a
   // Worker secret (npx wrangler secret put GOOGLE_CLIENT_SECRET) and, for

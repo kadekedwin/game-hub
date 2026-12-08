@@ -97,6 +97,25 @@ export async function handleAuth(req, env, parts) {
   const u = new URL(req.url);
   const redirectUri = `${u.origin}/auth/google/callback`;
 
+  // the move to a new domain: the old address forwards each visitor here with the
+  // session token it had (/auth/move?t=…&to=/path). A valid one becomes a fresh
+  // session on this domain for the same player (guests keep their progress) and
+  // the old token is deleted, so the address it travelled in can't be used again.
+  if (parts[1] === 'move' && req.method === 'GET') {
+    const to = safeReturn(u.searchParams.get('to'));
+    const t = u.searchParams.get('t') || '';
+    if (!/^[A-Za-z0-9_-]{30,}$/.test(t)) return redirect(to);
+    const oldHash = await sha256(t);
+    const row = await env.DB.prepare('SELECT s.player_id, s.expires_at, p.guest FROM player_sessions s JOIN players p ON p.id = s.player_id WHERE s.token_hash = ?').bind(oldHash).first();
+    if (!row || row.expires_at < Date.now()) return redirect(to);
+    const token = random(32), life = row.guest ? GUEST_S : SESSION_S;
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM player_sessions WHERE token_hash = ?').bind(oldHash),
+      env.DB.prepare('INSERT INTO player_sessions (token_hash, player_id, created_at, expires_at) VALUES (?, ?, ?, ?)').bind(await sha256(token), row.player_id, now(), Date.now() + life * 1000),
+    ]);
+    return redirect(to, [cookie(req, token, life)]);
+  }
+
   if (parts[1] === 'google' && parts[2] === 'start' && req.method === 'GET') {
     if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) return new Response('Google sign-in isn\'t set up on this server yet.', { status: 503 });
     const state = random(24), verifier = random(48);

@@ -1,0 +1,9 @@
+// Deployed to the OLD Cloudflare account (kadekedwin12) as the worker that holds
+// play.kadekedwin.my.id, replacing the old site there. Its database and bucket in
+// that account are left untouched (roll back with `npx wrangler rollback`).
+{
+  "name": "game-hub",
+  "main": "index.mjs",
+  "compatibility_date": "2026-12-01",
+  "account_id": "d263941a395d5805845f20bc6cfe3153"
+}
