@@ -14,14 +14,14 @@
   // address goes to the Worker
   "assets": { "directory": "./public", "binding": "ASSETS" },
   "d1_databases": [
-    // the live database (game-hub, in Cloudflare D1)
-    { "binding": "DB", "database_name": "game-hub", "database_id": "c9cd3889-3413-47e0-9c48-22c1c67b4260", "migrations_dir": "migrations" }
+    // the live database (pixelskull-play, in Cloudflare D1)
+    { "binding": "DB", "database_name": "pixelskull-play", "database_id": "946351fd-0065-4343-8f66-cc2b531213f4", "migrations_dir": "migrations" }
   ],
   // Google sign-in for players. The client ID is public; the secret is a
   // Worker secret (npx wrangler secret put GOOGLE_CLIENT_SECRET) and, for
   // local testing, a line in .dev.vars (never committed)
   "vars": { "GOOGLE_CLIENT_ID": "833924714411-a7jlgji8gbavmdb37qsgmbieabfedstt.apps.googleusercontent.com" },
   "r2_buckets": [
-    { "binding": "FILES", "bucket_name": "game-hub" }
+    { "binding": "FILES", "bucket_name": "pixelskull-play" }
   ]
 }

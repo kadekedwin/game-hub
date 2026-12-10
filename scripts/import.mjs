@@ -57,7 +57,7 @@ for (const s of sources) {
 
 // ---------- helpers ----------
 const CONFIG = path.join(ROOT, 'wrangler.jsonc');
-const BUCKET = 'game-hub', DB = 'game-hub';
+const BUCKET = 'pixelskull-play', DB = 'pixelskull-play';
 function wrangler(a) {
   return new Promise((resolve, reject) => {
     const p = spawn('npx', ['-y', 'wrangler@4', ...a, ...(a.includes('--local') ? persist : []), '-c', CONFIG], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' } });

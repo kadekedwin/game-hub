@@ -85,7 +85,7 @@ Statuses: *Published* (listed and playable) · *Back soon* (listed, not playable
 Cloudflare deploys `wrangler.jsonc` on every push to `main` (build `npm run build`, which does nothing,
 then `npx wrangler deploy`). The games, their files and all player data live in D1 and R2, so a deploy
 never touches them. Changing the database: add a file to `migrations/` and run
-`npx wrangler d1 migrations apply game-hub --remote` before pushing.
+`npx wrangler d1 migrations apply pixelskull-play --remote` before pushing.
 
 - Admin password (also the first one, before anyone else can set it): `npm run admin:password -- --remote`
 - Secrets: `GOOGLE_CLIENT_SECRET` (`npx wrangler secret put GOOGLE_CLIENT_SECRET`)

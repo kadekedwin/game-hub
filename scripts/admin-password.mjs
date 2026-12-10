@@ -64,7 +64,7 @@ try {
   writeFileSync(path.join(dir, 'admin.sql'), sql, { mode: 0o600 });
   // --persist-to <dir>: a separate local copy (for tests)
   const k = process.argv.indexOf('--persist-to'), persist = where === '--local' && k > 0 ? ['--persist-to', process.argv[k + 1]] : [];
-  const r = spawnSync('npx', ['-y', 'wrangler@4', 'd1', 'execute', 'game-hub', where, ...persist, '--file', path.join(dir, 'admin.sql')], { cwd: ROOT, encoding: 'utf8' });
+  const r = spawnSync('npx', ['-y', 'wrangler@4', 'd1', 'execute', 'pixelskull-play', where, ...persist, '--file', path.join(dir, 'admin.sql')], { cwd: ROOT, encoding: 'utf8' });
   if (r.status !== 0) { console.error('Saving failed:\n' + (r.stderr || r.stdout).slice(-800)); process.exit(1); }
   console.log(`✓ Admin password set for the ${where === '--remote' ? 'live site' : 'local hub'}. Log in at /admin with it.`);
 } finally { rmSync(dir, { recursive: true, force: true }); }

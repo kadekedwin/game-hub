@@ -1,14 +1,14 @@
 {
-  "name": "game-hub",
+  "name": "pixelskull-play",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "Game Hub: a Cloudflare Worker that lists and hosts my browser games (D1 + R2), with an admin, player accounts and a dashboard.",
   "scripts": {
     "dev": "npx -y wrangler@4 dev --port 8787 --ip localhost",
-    "db:migrate": "npx -y wrangler@4 d1 migrations apply game-hub --local",
+    "db:migrate": "npx -y wrangler@4 d1 migrations apply pixelskull-play --local",
     "import": "node scripts/import.mjs",
-    "admin:reset": "npx -y wrangler@4 d1 execute game-hub --local --command \"DELETE FROM admin\"",
+    "admin:reset": "npx -y wrangler@4 d1 execute pixelskull-play --local --command \"DELETE FROM admin\"",
     "build": "echo 'Nothing to build: the Worker renders pages from D1 and serves games from R2.'",
     "admin:password": "node scripts/admin-password.mjs"
   },
